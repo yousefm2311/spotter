@@ -4,6 +4,7 @@ import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_con
 import 'package:spotter/src/features/onboarding/domain/entities/onboarding_status.dart';
 import 'package:spotter/src/features/onboarding/domain/usecases/complete_onboarding.dart';
 import 'package:spotter/src/features/onboarding/domain/usecases/get_onboarding_status.dart';
+import 'package:spotter/src/features/onboarding/presentation/controllers/onboarding_access_controller.dart';
 
 enum OnboardingViewState {
   initial,
@@ -155,6 +156,9 @@ final class OnboardingController extends GetxController {
     final result = await _completeOnboarding();
     result.when(
       success: (_) {
+        if (Get.isRegistered<OnboardingAccessController>()) {
+          Get.find<OnboardingAccessController>().markCompleted();
+        }
         state.value = OnboardingViewState.completed;
         _routeAway();
       },

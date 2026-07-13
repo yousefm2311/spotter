@@ -13,6 +13,7 @@ import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/domain/auth_repository.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
+import 'package:spotter/src/features/onboarding/presentation/controllers/onboarding_access_controller.dart';
 import 'package:spotter/src/features/profile/domain/repositories/profile_repositories.dart';
 import 'package:spotter/src/features/profile/presentation/bindings/profile_binding.dart';
 import 'package:spotter/src/features/profile/presentation/pages/profile_pages.dart';
@@ -219,6 +220,7 @@ final class _Harness extends StatelessWidget {
         Get.put(NetworkStatusController.alwaysOnline(), permanent: true);
         Get.put(ThemeController(storage, themeMode), permanent: true);
         Get.put(LocaleController(storage, locale), permanent: true);
+        Get.put(OnboardingAccessController(completed: true), permanent: true);
         Get.put(gate, permanent: true);
         Get.put<ProfileRepository>(profileRepository, permanent: true);
         Get.put<SavedPlacesRepository>(savedPlacesRepository, permanent: true);

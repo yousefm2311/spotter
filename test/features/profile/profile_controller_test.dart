@@ -38,7 +38,6 @@ void main() {
     final controller = ProfileController(
       getMyProfile: GetMyProfile(profileRepository),
       refreshMyProfile: RefreshMyProfile(profileRepository),
-      registerCurrentDevice: RegisterCurrentDevice(devicesRepository),
       authGateController: AuthGateController(
         useCases: AuthUseCases(authRepository),
         configurationValid: true,
@@ -122,7 +121,6 @@ void main() {
   test('devices and security controllers expose account state', () async {
     final devices = DevicesController(
       getMyDevices: GetMyDevices(devicesRepository),
-      registerCurrentDevice: RegisterCurrentDevice(devicesRepository),
       renameCurrentDevice: RenameCurrentDevice(devicesRepository),
       revokeDevice: RevokeDevice(devicesRepository),
       revokeOtherDevices: RevokeOtherDevices(devicesRepository),

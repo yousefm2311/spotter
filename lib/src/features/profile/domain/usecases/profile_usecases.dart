@@ -1,4 +1,5 @@
 import 'package:spotter/src/core/result/result.dart';
+import 'package:spotter/src/core/validation/password_policy.dart';
 import 'package:spotter/src/features/profile/domain/entities/profile_entities.dart';
 import 'package:spotter/src/features/profile/domain/profile_validators.dart';
 import 'package:spotter/src/features/profile/domain/repositories/profile_repositories.dart';
@@ -64,6 +65,12 @@ final class RemoveProfileAvatar {
   Future<AppResult<UnifiedProfile>> call() => _repository.removeProfileAvatar();
 }
 
+final class RetryPendingPreferenceSync {
+  const RetryPendingPreferenceSync(this._repository);
+  final ProfileRepository _repository;
+  Future<AppResult<void>> call() => _repository.retryPendingPreferenceSync();
+}
+
 final class GetSavedPlaces {
   const GetSavedPlaces(this._repository);
   final SavedPlacesRepository _repository;
@@ -114,6 +121,18 @@ final class RegisterCurrentDevice {
   Future<AppResult<UserDevice>> call() => _repository.registerCurrentDevice();
 }
 
+final class RefreshCurrentDeviceActivity {
+  const RefreshCurrentDeviceActivity(this._repository);
+  final DevicesRepository _repository;
+  Future<AppResult<void>> call() => _repository.refreshCurrentDeviceActivity();
+}
+
+final class ObserveCurrentDeviceRevocation {
+  const ObserveCurrentDeviceRevocation(this._repository);
+  final DevicesRepository _repository;
+  Stream<bool> call() => _repository.observeCurrentDeviceRevocation();
+}
+
 final class GetMyDevices {
   const GetMyDevices(this._repository);
   final DevicesRepository _repository;
@@ -157,6 +176,20 @@ final class ChangePassword {
           AppFailure(
             kind: FailureKind.validation,
             messageKey: 'changePassword.errors.current',
+          ),
+        ),
+      );
+    }
+    final passwordFailure = PasswordPolicy.validate(newPassword);
+    if (passwordFailure != null) {
+      return Future.value(AppFailureResult(passwordFailure));
+    }
+    if (currentPassword == newPassword) {
+      return Future.value(
+        const AppFailureResult(
+          AppFailure(
+            kind: FailureKind.validation,
+            messageKey: 'changePassword.errors.same',
           ),
         ),
       );

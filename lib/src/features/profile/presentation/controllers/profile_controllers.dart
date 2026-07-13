@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:spotter/src/core/config/app_durations.dart';
 import 'package:spotter/src/core/localization/locale_controller.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
 import 'package:spotter/src/core/theme/theme_controller.dart';
@@ -20,18 +21,15 @@ final class ProfileController extends GetxController {
   ProfileController({
     required GetMyProfile getMyProfile,
     required RefreshMyProfile refreshMyProfile,
-    required RegisterCurrentDevice registerCurrentDevice,
     required AuthGateController authGateController,
     required AuthUseCases authUseCases,
   }) : _getMyProfile = getMyProfile,
        _refreshMyProfile = refreshMyProfile,
-       _registerCurrentDevice = registerCurrentDevice,
        _authGateController = authGateController,
        _authUseCases = authUseCases;
 
   final GetMyProfile _getMyProfile;
   final RefreshMyProfile _refreshMyProfile;
-  final RegisterCurrentDevice _registerCurrentDevice;
   final AuthGateController _authGateController;
   final AuthUseCases _authUseCases;
 
@@ -48,7 +46,6 @@ final class ProfileController extends GetxController {
   Future<void> load() async {
     state.value = ProfileLoadState.loading;
     errorKey.value = null;
-    await _registerCurrentDevice();
     final result = await _getMyProfile();
     result.when(
       success: (value) {
@@ -86,6 +83,108 @@ final class ProfileController extends GetxController {
       const AuthSessionState(status: AuthGateStatus.unauthenticated),
     );
     Get.offAllNamed(AppRoutes.login);
+  }
+}
+
+final class DeviceSecurityController extends GetxController {
+  DeviceSecurityController({
+    required AuthGateController authGateController,
+    required AuthUseCases authUseCases,
+    required RegisterCurrentDevice registerCurrentDevice,
+    required RefreshCurrentDeviceActivity refreshCurrentDeviceActivity,
+    required ObserveCurrentDeviceRevocation observeCurrentDeviceRevocation,
+  }) : _authGateController = authGateController,
+       _authUseCases = authUseCases,
+       _registerCurrentDevice = registerCurrentDevice,
+       _refreshCurrentDeviceActivity = refreshCurrentDeviceActivity,
+       _observeCurrentDeviceRevocation = observeCurrentDeviceRevocation;
+
+  final AuthGateController _authGateController;
+  final AuthUseCases _authUseCases;
+  final RegisterCurrentDevice _registerCurrentDevice;
+  final RefreshCurrentDeviceActivity _refreshCurrentDeviceActivity;
+  final ObserveCurrentDeviceRevocation _observeCurrentDeviceRevocation;
+  StreamSubscription<bool>? _revocationSubscription;
+  Timer? _heartbeatTimer;
+  Worker? _authWorker;
+  bool _revocationHandled = false;
+  bool _starting = false;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _authWorker = ever<AuthGateStatus>(
+      _authGateController.status,
+      _handleAuthStatus,
+    );
+    _handleAuthStatus(_authGateController.status.value);
+  }
+
+  void _handleAuthStatus(AuthGateStatus status) {
+    if (status == AuthGateStatus.authenticatedVerified) {
+      unawaited(_start());
+    } else {
+      _stop();
+    }
+  }
+
+  Future<void> _start() async {
+    if (_starting || _revocationSubscription != null) {
+      return;
+    }
+    _starting = true;
+    _revocationHandled = false;
+    final registration = await _registerCurrentDevice();
+    _starting = false;
+    registration.when(
+      success: (_) {
+        _revocationSubscription = _observeCurrentDeviceRevocation().listen((
+          revoked,
+        ) {
+          if (revoked) {
+            unawaited(_handleRevocation());
+          }
+        });
+        _heartbeatTimer = Timer.periodic(
+          AppDurations.deviceHeartbeatInterval,
+          (_) => unawaited(_refreshCurrentDeviceActivity()),
+        );
+      },
+      failure: (failure) {
+        if (failure.messageKey == 'devices.revokedMessage') {
+          unawaited(_handleRevocation());
+        }
+      },
+    );
+  }
+
+  Future<void> _handleRevocation() async {
+    if (_revocationHandled) {
+      return;
+    }
+    _revocationHandled = true;
+    _stop();
+    await _authUseCases.signOut();
+    _authGateController.applySessionState(
+      const AuthSessionState(status: AuthGateStatus.unauthenticated),
+    );
+    Get.snackbar('security.title'.tr, 'devices.revokedMessage'.tr);
+    Get.offAllNamed(AppRoutes.login);
+  }
+
+  void _stop() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    _revocationSubscription?.cancel();
+    _revocationSubscription = null;
+    _starting = false;
+  }
+
+  @override
+  void onClose() {
+    _authWorker?.dispose();
+    _stop();
+    super.onClose();
   }
 }
 
@@ -168,21 +267,16 @@ final class EditProfileController extends GetxController {
     }
     state.value = ProfileLoadState.saving;
     errorKey.value = null;
+    final locale = localeCode.value == 'ar'
+        ? const Locale('ar', 'EG')
+        : const Locale('en', 'US');
+    await _localeController.changeLocale(locale);
+    await _themeController.changeThemeMode(themeMode.value);
     final updateResult = await _updateMyProfile(
-      ProfileUpdateInput(
-        fullName: fullName.value,
-        bio: bio.value,
-        preferredLocale: localeCode.value,
-        themeMode: themeMode.value,
-      ),
+      ProfileUpdateInput(fullName: fullName.value, bio: bio.value),
     );
     await updateResult.when(
       success: (updated) async {
-        final locale = localeCode.value == 'ar'
-            ? const Locale('ar', 'EG')
-            : const Locale('en', 'US');
-        await _localeController.changeLocale(locale);
-        await _themeController.changeThemeMode(themeMode.value);
         final preferencesResult = await _updateProfilePreferences(
           ProfilePreferencesInput(
             preferredContactChannel: preferredContact.value,
@@ -202,7 +296,7 @@ final class EditProfileController extends GetxController {
           },
           failure: (failure) {
             profile.value = updated;
-            errorKey.value = failure.messageKey;
+            errorKey.value = 'profile.errors.partialSync';
             state.value = ProfileLoadState.partial;
           },
         );
@@ -366,18 +460,15 @@ final class SavedPlacesController extends GetxController {
 final class DevicesController extends GetxController {
   DevicesController({
     required GetMyDevices getMyDevices,
-    required RegisterCurrentDevice registerCurrentDevice,
     required RenameCurrentDevice renameCurrentDevice,
     required RevokeDevice revokeDevice,
     required RevokeOtherDevices revokeOtherDevices,
   }) : _getMyDevices = getMyDevices,
-       _registerCurrentDevice = registerCurrentDevice,
        _renameCurrentDevice = renameCurrentDevice,
        _revokeDevice = revokeDevice,
        _revokeOtherDevices = revokeOtherDevices;
 
   final GetMyDevices _getMyDevices;
-  final RegisterCurrentDevice _registerCurrentDevice;
   final RenameCurrentDevice _renameCurrentDevice;
   final RevokeDevice _revokeDevice;
   final RevokeOtherDevices _revokeOtherDevices;
@@ -395,7 +486,6 @@ final class DevicesController extends GetxController {
 
   Future<void> load() async {
     state.value = ProfileLoadState.loading;
-    await _registerCurrentDevice();
     final result = await _getMyDevices();
     result.when(
       success: (value) {

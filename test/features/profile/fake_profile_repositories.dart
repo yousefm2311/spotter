@@ -28,6 +28,11 @@ final class FakeProfileRepository implements ProfileRepository {
   Future<AppResult<UnifiedProfile>> refreshMyProfile() async => _result();
 
   @override
+  Future<AppResult<void>> retryPendingPreferenceSync() async {
+    return const AppSuccess(null);
+  }
+
+  @override
   Future<AppResult<UnifiedProfile>> removeProfileAvatar() async {
     profile = _copy(avatarPath: null, avatarUrl: null);
     return AppSuccess(profile);
@@ -211,7 +216,7 @@ final class FakeDevicesRepository implements DevicesRepository {
       deviceLabel: 'This device',
       platform: 'android',
       osVersion: 'test',
-      appVersion: '1.0.0',
+      appVersion: 'test-version',
       firstSeenAt: DateTime(2026),
       lastSeenAt: DateTime(2026),
       isCurrent: true,

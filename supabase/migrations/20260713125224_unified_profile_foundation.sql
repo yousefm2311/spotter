@@ -43,7 +43,11 @@ create table if not exists public.user_devices (
   last_seen_at timestamptz not null default now(),
   revoked_at timestamptz,
   unique (user_id, installation_id_hash),
-  check (char_length(device_label) between 1 and 60)
+  check (char_length(installation_id_hash) between 43 and 128),
+  check (char_length(device_label) between 1 and 60),
+  check (char_length(platform) between 1 and 40),
+  check (char_length(os_version) <= 120),
+  check (char_length(app_version) <= 40)
 );
 
 create table if not exists public.saved_places (
@@ -114,15 +118,7 @@ on public.user_devices for select to authenticated
 using (auth.uid() = user_id);
 
 drop policy if exists "user_devices_insert_own" on public.user_devices;
-create policy "user_devices_insert_own"
-on public.user_devices for insert to authenticated
-with check (auth.uid() = user_id);
-
 drop policy if exists "user_devices_update_own_safe" on public.user_devices;
-create policy "user_devices_update_own_safe"
-on public.user_devices for update to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
 
 drop policy if exists "saved_places_owner_all" on public.saved_places;
 create policy "saved_places_owner_all"
@@ -137,6 +133,9 @@ security definer
 set search_path = public, auth
 as $$
 begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
   insert into public.user_private_data(user_id) values (new.id)
   on conflict (user_id) do nothing;
   insert into public.user_settings(user_id) values (new.id)
@@ -168,6 +167,9 @@ declare
   owner_id uuid;
   updated_place public.saved_places;
 begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
   select user_id into owner_id
   from public.saved_places
   where id = target_place_id and user_id = auth.uid();
@@ -212,6 +214,107 @@ create trigger enforce_saved_places_limit
 before insert on public.saved_places
 for each row execute function public.limit_saved_places();
 
+create or replace function public.create_saved_place(
+  place_label text,
+  place_address_line text,
+  place_city text,
+  place_governorate text,
+  place_country_code text default 'EG',
+  place_notes text default null,
+  make_default boolean default false
+)
+returns public.saved_places
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  owner_id uuid := auth.uid();
+  created_place public.saved_places;
+begin
+  if owner_id is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext(owner_id::text || ':saved_places'));
+
+  if (select count(*) from public.saved_places where user_id = owner_id) >= 20 then
+    raise exception 'saved place limit reached' using errcode = 'P0001';
+  end if;
+
+  if make_default then
+    update public.saved_places set is_default = false where user_id = owner_id;
+  end if;
+
+  insert into public.saved_places(
+    user_id, label, address_line, city, governorate, country_code, notes, is_default
+  )
+  values (
+    owner_id,
+    trim(place_label),
+    trim(place_address_line),
+    trim(place_city),
+    trim(place_governorate),
+    upper(trim(coalesce(place_country_code, 'EG'))),
+    nullif(trim(coalesce(place_notes, '')), ''),
+    make_default
+  )
+  returning * into created_place;
+
+  return created_place;
+end;
+$$;
+
+create or replace function public.update_saved_place(
+  target_place_id uuid,
+  place_label text,
+  place_address_line text,
+  place_city text,
+  place_governorate text,
+  place_country_code text default 'EG',
+  place_notes text default null,
+  make_default boolean default false
+)
+returns public.saved_places
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  owner_id uuid := auth.uid();
+  updated_place public.saved_places;
+begin
+  if owner_id is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+
+  if make_default then
+    perform pg_advisory_xact_lock(hashtext(owner_id::text || ':saved_places'));
+    update public.saved_places
+    set is_default = false
+    where user_id = owner_id and id <> target_place_id;
+  end if;
+
+  update public.saved_places
+  set
+    label = trim(place_label),
+    address_line = trim(place_address_line),
+    city = trim(place_city),
+    governorate = trim(place_governorate),
+    country_code = upper(trim(coalesce(place_country_code, 'EG'))),
+    notes = nullif(trim(coalesce(place_notes, '')), ''),
+    is_default = make_default
+  where id = target_place_id and user_id = owner_id
+  returning * into updated_place;
+
+  if updated_place.id is null then
+    raise exception 'saved place not found' using errcode = 'P0002';
+  end if;
+
+  return updated_place;
+end;
+$$;
+
 create or replace function public.register_current_device(
   installation_hash text,
   safe_label text,
@@ -227,6 +330,9 @@ as $$
 declare
   device public.user_devices;
 begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
   insert into public.user_devices(
     user_id,
     installation_id_hash,
@@ -234,8 +340,7 @@ begin
     platform,
     os_version,
     app_version,
-    last_seen_at,
-    revoked_at
+    last_seen_at
   )
   values (
     auth.uid(),
@@ -244,17 +349,48 @@ begin
     left(coalesce(platform_name, 'unknown'), 40),
     left(coalesce(platform_version, ''), 120),
     left(coalesce(application_version, ''), 40),
-    now(),
-    null
+    now()
   )
   on conflict (user_id, installation_id_hash)
   do update set
-    last_seen_at = now(),
-    revoked_at = null,
+    last_seen_at = case
+      when public.user_devices.revoked_at is null then now()
+      else public.user_devices.last_seen_at
+    end,
     platform = excluded.platform,
     os_version = excluded.os_version,
     app_version = excluded.app_version
   returning * into device;
+
+  return device;
+end;
+$$;
+
+create or replace function public.rename_current_device(
+  current_installation_hash text,
+  safe_label text
+)
+returns public.user_devices
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  device public.user_devices;
+begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+  update public.user_devices
+  set device_label = left(coalesce(nullif(trim(safe_label), ''), 'Spotter device'), 60)
+  where user_id = auth.uid()
+    and installation_id_hash = current_installation_hash
+    and revoked_at is null
+  returning * into device;
+
+  if device.id is null then
+    raise exception 'device not found or revoked' using errcode = 'P0002';
+  end if;
 
   return device;
 end;
@@ -267,6 +403,9 @@ security definer
 set search_path = public
 as $$
 begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
   update public.user_devices
   set revoked_at = coalesce(revoked_at, now())
   where id = target_device_id and user_id = auth.uid();
@@ -280,6 +419,9 @@ security definer
 set search_path = public
 as $$
 begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
   update public.user_devices
   set revoked_at = coalesce(revoked_at, now())
   where user_id = auth.uid()
@@ -297,6 +439,9 @@ as $$
 declare
   private_row public.user_private_data;
 begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
   insert into public.user_private_data(
     user_id,
     deletion_request_status,
@@ -327,6 +472,9 @@ as $$
 declare
   private_row public.user_private_data;
 begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
   update public.user_private_data
   set
     deletion_request_status = 'cancelled',
@@ -398,10 +546,22 @@ revoke all on public.user_devices from anon;
 revoke all on public.saved_places from anon;
 grant select on public.user_private_data to authenticated;
 grant select, insert, update on public.user_settings to authenticated;
-grant select, insert, update on public.user_devices to authenticated;
-grant select, insert, update, delete on public.saved_places to authenticated;
+grant select on public.user_devices to authenticated;
+grant select, delete on public.saved_places to authenticated;
+revoke all on function public.set_default_saved_place(uuid) from public;
+revoke all on function public.create_saved_place(text, text, text, text, text, text, boolean) from public;
+revoke all on function public.update_saved_place(uuid, text, text, text, text, text, text, boolean) from public;
+revoke all on function public.register_current_device(text, text, text, text, text) from public;
+revoke all on function public.rename_current_device(text, text) from public;
+revoke all on function public.revoke_user_device(uuid) from public;
+revoke all on function public.revoke_other_devices(text) from public;
+revoke all on function public.request_account_deletion() from public;
+revoke all on function public.cancel_account_deletion_request() from public;
 grant execute on function public.set_default_saved_place(uuid) to authenticated;
+grant execute on function public.create_saved_place(text, text, text, text, text, text, boolean) to authenticated;
+grant execute on function public.update_saved_place(uuid, text, text, text, text, text, text, boolean) to authenticated;
 grant execute on function public.register_current_device(text, text, text, text, text) to authenticated;
+grant execute on function public.rename_current_device(text, text) to authenticated;
 grant execute on function public.revoke_user_device(uuid) to authenticated;
 grant execute on function public.revoke_other_devices(text) to authenticated;
 grant execute on function public.request_account_deletion() to authenticated;

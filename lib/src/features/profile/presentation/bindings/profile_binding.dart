@@ -58,6 +58,7 @@ void registerProfileDependencies() {
     Get.put(RefreshMyProfile(Get.find<ProfileRepository>()));
     Get.put(UpdateMyProfile(Get.find<ProfileRepository>()));
     Get.put(UpdateProfilePreferences(Get.find<ProfileRepository>()));
+    Get.put(RetryPendingPreferenceSync(Get.find<ProfileRepository>()));
     Get.put(UploadProfileAvatar(Get.find<ProfileRepository>()));
     Get.put(RemoveProfileAvatar(Get.find<ProfileRepository>()));
     Get.put(GetSavedPlaces(Get.find<SavedPlacesRepository>()));
@@ -66,6 +67,8 @@ void registerProfileDependencies() {
     Get.put(DeleteSavedPlace(Get.find<SavedPlacesRepository>()));
     Get.put(SetDefaultSavedPlace(Get.find<SavedPlacesRepository>()));
     Get.put(RegisterCurrentDevice(Get.find<DevicesRepository>()));
+    Get.put(RefreshCurrentDeviceActivity(Get.find<DevicesRepository>()));
+    Get.put(ObserveCurrentDeviceRevocation(Get.find<DevicesRepository>()));
     Get.put(GetMyDevices(Get.find<DevicesRepository>()));
     Get.put(RenameCurrentDevice(Get.find<DevicesRepository>()));
     Get.put(RevokeDevice(Get.find<DevicesRepository>()));
@@ -85,7 +88,6 @@ final class ProfileBinding extends Bindings {
       ProfileController(
         getMyProfile: Get.find<GetMyProfile>(),
         refreshMyProfile: Get.find<RefreshMyProfile>(),
-        registerCurrentDevice: Get.find<RegisterCurrentDevice>(),
         authGateController: Get.find<AuthGateController>(),
         authUseCases: Get.find<AuthUseCases>(),
       ),
@@ -134,7 +136,6 @@ final class DevicesBinding extends Bindings {
     Get.put(
       DevicesController(
         getMyDevices: Get.find<GetMyDevices>(),
-        registerCurrentDevice: Get.find<RegisterCurrentDevice>(),
         renameCurrentDevice: Get.find<RenameCurrentDevice>(),
         revokeDevice: Get.find<RevokeDevice>(),
         revokeOtherDevices: Get.find<RevokeOtherDevices>(),

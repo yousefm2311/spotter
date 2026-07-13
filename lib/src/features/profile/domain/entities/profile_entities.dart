@@ -107,6 +107,8 @@ final class ProfileSettings {
   final bool reduceMotion;
 }
 
+enum ProfileDataFreshness { fresh, cached, stale, partial }
+
 final class AccountDeletionState {
   const AccountDeletionState({
     required this.status,
@@ -161,6 +163,33 @@ final class UnifiedProfile {
   final AccountDeletionState deletionState;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  UnifiedProfile copyWith({
+    String? fullName,
+    String? avatarPath,
+    String? avatarUrl,
+    String? bio,
+    String? preferredLocale,
+    ThemeMode? themeMode,
+    ProfileSettings? settings,
+  }) {
+    return UnifiedProfile(
+      userId: userId,
+      fullName: fullName ?? this.fullName,
+      email: email,
+      avatarPath: avatarPath ?? this.avatarPath,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      bio: bio ?? this.bio,
+      preferredLocale: preferredLocale ?? this.preferredLocale,
+      themeMode: themeMode ?? this.themeMode,
+      accountStatus: accountStatus,
+      executionEligibilityStatus: executionEligibilityStatus,
+      settings: settings ?? this.settings,
+      deletionState: deletionState,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
 }
 
 final class ProfileCompletion {

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:spotter/src/core/storage/app_storage.dart';
 import 'package:spotter/src/features/profile/domain/entities/profile_entities.dart';
 import 'package:spotter/src/features/profile/domain/repositories/profile_repositories.dart';
@@ -66,6 +67,54 @@ final class ProfileLocalDataSource {
       ProfileCacheKeys.savedPlaces,
       jsonEncode(places.map(ProfileMappers.savedPlaceToJson).toList()),
     );
+  }
+
+  Future<void> writePendingPreferenceSync({
+    required String userId,
+    required ProfilePreferencesInput input,
+  }) {
+    return _storage.writeString(
+      ProfileCacheKeys.pendingPreferenceSync,
+      jsonEncode({
+        'userId': userId,
+        'preferredContactChannel': input.preferredContactChannel.name,
+        'productUpdatesEnabled': input.productUpdatesEnabled,
+        'marketingEnabled': input.marketingEnabled,
+        'reduceMotion': input.reduceMotion,
+        'preferredLocale': input.preferredLocale,
+        'themeMode': input.themeMode?.name,
+      }),
+    );
+  }
+
+  Future<({String userId, ProfilePreferencesInput input})?>
+  readPendingPreferenceSync() async {
+    final raw = await _storage.readString(
+      ProfileCacheKeys.pendingPreferenceSync,
+    );
+    if (raw == null) {
+      return null;
+    }
+    final json = jsonDecode(raw) as Map<String, dynamic>;
+    return (
+      userId: json['userId'] as String,
+      input: ProfilePreferencesInput(
+        preferredContactChannel: PreferredContactChannel.fromJson(
+          json['preferredContactChannel'] as String?,
+        ),
+        productUpdatesEnabled: json['productUpdatesEnabled'] as bool? ?? true,
+        marketingEnabled: json['marketingEnabled'] as bool? ?? false,
+        reduceMotion: json['reduceMotion'] as bool? ?? false,
+        preferredLocale: json['preferredLocale'] as String?,
+        themeMode: ProfileMappers.themeModeFromJson(
+          json['themeMode'] as String?,
+        ),
+      ),
+    );
+  }
+
+  Future<void> clearPendingPreferenceSync() {
+    return _storage.remove(ProfileCacheKeys.pendingPreferenceSync);
   }
 }
 
@@ -230,23 +279,26 @@ final class SavedPlacesRemoteDataSource {
   }
 
   Future<SavedPlace> create(SavedPlaceInput input) async {
-    final row = await _client
-        .from('saved_places')
-        .insert(ProfileMappers.savedPlaceInputToJson(_userId, input))
-        .select()
-        .single();
-    return ProfileMappers.savedPlaceFromJson(row);
+    final row = await _client.rpc(
+      'create_saved_place',
+      params: ProfileMappers.savedPlaceRpcParams(input),
+    );
+    return ProfileMappers.savedPlaceFromJson(
+      (row as Map<dynamic, dynamic>).cast<String, dynamic>(),
+    );
   }
 
   Future<SavedPlace> update(String id, SavedPlaceInput input) async {
-    final row = await _client
-        .from('saved_places')
-        .update(ProfileMappers.savedPlaceInputToJson(_userId, input))
-        .eq('id', id)
-        .eq('user_id', _userId)
-        .select()
-        .single();
-    return ProfileMappers.savedPlaceFromJson(row);
+    final row = await _client.rpc(
+      'update_saved_place',
+      params: {
+        'target_place_id': id,
+        ...ProfileMappers.savedPlaceRpcParams(input),
+      },
+    );
+    return ProfileMappers.savedPlaceFromJson(
+      (row as Map<dynamic, dynamic>).cast<String, dynamic>(),
+    );
   }
 
   Future<void> delete(String id) async {
@@ -269,24 +321,34 @@ final class SavedPlacesRemoteDataSource {
 }
 
 final class DevicesRemoteDataSource {
-  const DevicesRemoteDataSource(this._client, this._installationStore);
+  const DevicesRemoteDataSource(
+    this._client,
+    this._installationStore, {
+    DeviceMetadataProvider metadataProvider = const DeviceMetadataProvider(),
+  }) : _metadataProvider = metadataProvider;
 
   final SupabaseClient _client;
   final DeviceInstallationStore _installationStore;
+  final DeviceMetadataProvider _metadataProvider;
 
   String get _userId => _client.auth.currentUser!.id;
 
-  Future<UserDevice> registerCurrent() async {
+  Future<String> currentInstallationHash() async {
     final installationId = await _installationStore.getOrCreateInstallationId();
-    final hash = _installationStore.hashInstallationId(installationId);
+    return _installationStore.hashInstallationId(installationId);
+  }
+
+  Future<UserDevice> registerCurrent() async {
+    final hash = await currentInstallationHash();
+    final metadata = await _metadataProvider.read();
     final row = await _client.rpc(
       'register_current_device',
       params: {
         'installation_hash': hash,
-        'safe_label': 'This device',
-        'platform_name': Platform.operatingSystem,
-        'platform_version': Platform.operatingSystemVersion,
-        'application_version': '1.0.0',
+        'safe_label': metadata.label,
+        'platform_name': metadata.platform,
+        'platform_version': metadata.osVersion,
+        'application_version': metadata.appVersion,
       },
     );
     return ProfileMappers.deviceFromJson(
@@ -296,8 +358,7 @@ final class DevicesRemoteDataSource {
   }
 
   Future<List<UserDevice>> fetch() async {
-    final installationId = await _installationStore.getOrCreateInstallationId();
-    final hash = _installationStore.hashInstallationId(installationId);
+    final hash = await currentInstallationHash();
     final rows = await _client
         .from('user_devices')
         .select()
@@ -317,16 +378,15 @@ final class DevicesRemoteDataSource {
   }
 
   Future<UserDevice> renameCurrent(String label) async {
-    final installationId = await _installationStore.getOrCreateInstallationId();
-    final hash = _installationStore.hashInstallationId(installationId);
-    final row = await _client
-        .from('user_devices')
-        .update({'device_label': label.trim()})
-        .eq('user_id', _userId)
-        .eq('installation_id_hash', hash)
-        .select()
-        .single();
-    return ProfileMappers.deviceFromJson(row, currentInstallationHash: hash);
+    final hash = await currentInstallationHash();
+    final row = await _client.rpc(
+      'rename_current_device',
+      params: {'current_installation_hash': hash, 'safe_label': label.trim()},
+    );
+    return ProfileMappers.deviceFromJson(
+      (row as Map<dynamic, dynamic>).cast<String, dynamic>(),
+      currentInstallationHash: hash,
+    );
   }
 
   Future<void> revoke(String id) async {
@@ -334,8 +394,7 @@ final class DevicesRemoteDataSource {
   }
 
   Future<void> revokeOthers() async {
-    final installationId = await _installationStore.getOrCreateInstallationId();
-    final hash = _installationStore.hashInstallationId(installationId);
+    final hash = await currentInstallationHash();
     await _client.rpc(
       'revoke_other_devices',
       params: {'current_installation_hash': hash},
@@ -344,8 +403,7 @@ final class DevicesRemoteDataSource {
   }
 
   Stream<bool> observeCurrentRevocation() async* {
-    final installationId = await _installationStore.getOrCreateInstallationId();
-    final hash = _installationStore.hashInstallationId(installationId);
+    final hash = await currentInstallationHash();
     yield* _client
         .from('user_devices')
         .stream(primaryKey: ['id'])
@@ -357,6 +415,34 @@ final class DevicesRemoteDataSource {
                 row['revoked_at'] != null,
           ),
         );
+  }
+}
+
+final class DeviceMetadata {
+  const DeviceMetadata({
+    required this.label,
+    required this.platform,
+    required this.osVersion,
+    required this.appVersion,
+  });
+
+  final String label;
+  final String platform;
+  final String osVersion;
+  final String appVersion;
+}
+
+final class DeviceMetadataProvider {
+  const DeviceMetadataProvider();
+
+  Future<DeviceMetadata> read() async {
+    final packageInfo = await PackageInfo.fromPlatform();
+    return DeviceMetadata(
+      label: 'This device',
+      platform: Platform.operatingSystem,
+      osVersion: Platform.operatingSystemVersion,
+      appVersion: '${packageInfo.version}+${packageInfo.buildNumber}',
+    );
   }
 }
 
@@ -424,7 +510,7 @@ abstract final class ProfileMappers {
       avatarUrl: avatarUrl,
       bio: profile['bio'] as String?,
       preferredLocale: profile['preferred_locale'] as String?,
-      themeMode: _themeModeFromJson(profile['theme_mode'] as String?),
+      themeMode: themeModeFromJson(profile['theme_mode'] as String?),
       accountStatus: ProfileAccountStatus.fromJson(
         profile['account_status'] as String?,
       ),
@@ -457,7 +543,7 @@ abstract final class ProfileMappers {
       avatarUrl: json['avatarUrl'] as String?,
       bio: json['bio'] as String?,
       preferredLocale: json['preferredLocale'] as String?,
-      themeMode: _themeModeFromJson(json['themeMode'] as String?),
+      themeMode: themeModeFromJson(json['themeMode'] as String?),
       accountStatus: ProfileAccountStatus.fromJson(
         json['accountStatus'] as String?,
       ),
@@ -571,6 +657,20 @@ abstract final class ProfileMappers {
     };
   }
 
+  static Map<String, dynamic> savedPlaceRpcParams(SavedPlaceInput input) {
+    return {
+      'place_label': input.label.trim(),
+      'place_address_line': input.addressLine.trim(),
+      'place_city': input.city.trim(),
+      'place_governorate': input.governorate.trim(),
+      'place_country_code': input.countryCode.trim().toUpperCase(),
+      'place_notes': input.notes?.trim().isEmpty == true
+          ? null
+          : input.notes?.trim(),
+      'make_default': input.isDefault,
+    };
+  }
+
   static UserDevice deviceFromJson(
     Map<String, dynamic> json, {
     required String currentInstallationHash,
@@ -588,7 +688,7 @@ abstract final class ProfileMappers {
     );
   }
 
-  static ThemeMode _themeModeFromJson(String? value) {
+  static ThemeMode themeModeFromJson(String? value) {
     return switch (value) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,

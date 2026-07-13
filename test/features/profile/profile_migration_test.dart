@@ -47,8 +47,21 @@ void main() {
     );
     expect(sql, contains('auth.uid() = user_id'));
     expect(sql, contains('set_default_saved_place'));
+    expect(sql, contains('create_saved_place'));
+    expect(sql, contains('update_saved_place'));
+    expect(sql, contains('rename_current_device'));
     expect(sql, contains('request_account_deletion'));
     expect(sql, contains('cancel_account_deletion_request'));
     expect(sql, contains('revoke_other_devices'));
+    expect(
+      sql,
+      contains('revoke all on function public.register_current_device'),
+    );
+    expect(
+      sql,
+      contains('grant select on public.user_devices to authenticated'),
+    );
+    expect(sql.toLowerCase(), isNot(contains('revoked_at = null')));
+    expect(sql, contains('pg_advisory_xact_lock'));
   });
 }

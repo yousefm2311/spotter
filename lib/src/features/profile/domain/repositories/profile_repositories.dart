@@ -59,6 +59,7 @@ abstract interface class ProfileRepository {
     AvatarUploadInput input,
   );
   Future<AppResult<UnifiedProfile>> removeProfileAvatar();
+  Future<AppResult<void>> retryPendingPreferenceSync();
 }
 
 abstract interface class SavedPlacesRepository {

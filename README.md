@@ -112,6 +112,17 @@ supported other-session sign-out scope; external session revocation guarantees
 depend on Supabase Auth behavior and must not be represented as per-token server
 termination unless a backend process is added.
 
+Normal device heartbeat never clears `revoked_at`. Revoked installations remain
+revoked, and the long-lived device security controller signs out locally when
+the current installation is revoked.
+
+Theme and locale changes remain local-first. Remote preference sync failures
+keep the local value and store a per-user pending sync payload for retry.
+
+The Phase 3 migration was corrected in place because PR #3 is still Draft and
+has not been merged. If this migration has already been applied to an external
+environment, create a forward-only corrective migration instead of rewriting it.
+
 Account deletion is a request workflow through database functions. The Flutter
 app never deletes `auth.users`; external secure processing is required to review
 and complete destructive deletion.

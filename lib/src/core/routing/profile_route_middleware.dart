@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
 import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
+import 'package:spotter/src/features/onboarding/presentation/controllers/onboarding_access_controller.dart';
 
 final class ProfileRouteMiddleware extends GetMiddleware {
   @override
@@ -19,7 +20,10 @@ final class ProfileRouteMiddleware extends GetMiddleware {
       AuthGateStatus.authenticatedUnverified => const RouteSettings(
         name: AppRoutes.verifyEmail,
       ),
-      AuthGateStatus.authenticatedVerified => null,
+      AuthGateStatus.authenticatedVerified =>
+        Get.find<OnboardingAccessController>().completed.value
+            ? null
+            : const RouteSettings(name: AppRoutes.onboarding),
       _ => const RouteSettings(name: AppRoutes.login),
     };
   }

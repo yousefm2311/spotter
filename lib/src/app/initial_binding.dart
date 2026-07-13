@@ -12,6 +12,10 @@ import 'package:spotter/src/core/theme/theme_controller.dart';
 import 'package:spotter/src/features/auth/domain/auth_repository.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
+import 'package:spotter/src/features/onboarding/presentation/controllers/onboarding_access_controller.dart';
+import 'package:spotter/src/features/profile/presentation/bindings/profile_binding.dart';
+import 'package:spotter/src/features/profile/presentation/controllers/profile_controllers.dart';
+import 'package:spotter/src/features/profile/domain/usecases/profile_usecases.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final class InitialBinding extends Bindings {
@@ -44,6 +48,10 @@ final class InitialBinding extends Bindings {
       permanent: true,
     );
     Get.put(
+      OnboardingAccessController(completed: _bootstrap.onboardingCompleted),
+      permanent: true,
+    );
+    Get.put(
       AuthGateController(
         useCases: Get.find<AuthUseCases>(),
         configurationValid: _bootstrap.isConfigurationValid,
@@ -58,5 +66,20 @@ final class InitialBinding extends Bindings {
       ),
       permanent: true,
     );
+    if (_bootstrap.supabaseClient != null) {
+      registerProfileDependencies();
+      Get.put(
+        DeviceSecurityController(
+          authGateController: Get.find<AuthGateController>(),
+          authUseCases: Get.find<AuthUseCases>(),
+          registerCurrentDevice: Get.find<RegisterCurrentDevice>(),
+          refreshCurrentDeviceActivity:
+              Get.find<RefreshCurrentDeviceActivity>(),
+          observeCurrentDeviceRevocation:
+              Get.find<ObserveCurrentDeviceRevocation>(),
+        ),
+        permanent: true,
+      );
+    }
   }
 }

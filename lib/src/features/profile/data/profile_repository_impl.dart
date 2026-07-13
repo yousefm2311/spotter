@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:spotter/src/core/config/app_durations.dart';
 import 'package:spotter/src/core/network/network_info.dart';
 import 'package:spotter/src/core/result/result.dart';
 import 'package:spotter/src/features/profile/data/profile_data_sources.dart';
@@ -48,7 +49,7 @@ final class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<AppResult<UnifiedProfile>> updateMyProfile(ProfileUpdateInput input) {
     return _guardProfile(() async {
-      _requireOnline();
+      await _requireOnline();
       final profile = await _remote.updateProfile(input);
       await _local.writeProfile(profile);
       return profile;
@@ -60,10 +61,21 @@ final class ProfileRepositoryImpl implements ProfileRepository {
     ProfilePreferencesInput input,
   ) {
     return _guardProfile(() async {
+      final userId = _remote.currentUserId;
+      if (!await _networkInfo.isConnected) {
+        await _local.writePendingPreferenceSync(userId: userId, input: input);
+        final cached = await _local.readProfile();
+        if (cached != null && cached.userId == userId) {
+          final updated = _applyPreferences(cached, input);
+          await _local.writeProfile(updated);
+        }
+        throw const AuthException('Offline');
+      }
       final profile = await _remote.updatePreferences(input);
       await _local.writeProfile(profile);
+      await _local.clearPendingPreferenceSync();
       return profile;
-    }, requiresNetwork: true);
+    });
   }
 
   @override
@@ -71,7 +83,7 @@ final class ProfileRepositoryImpl implements ProfileRepository {
     AvatarUploadInput input,
   ) {
     return _guardProfile(() async {
-      _requireOnline();
+      await _requireOnline();
       final current = await _remote.fetchProfile();
       final newPath = await _avatarStorage.upload(
         userId: current.userId,
@@ -81,12 +93,12 @@ final class ProfileRepositoryImpl implements ProfileRepository {
         final updated = await _remote.updateAvatarPath(newPath);
         final oldPath = current.avatarPath;
         if (oldPath != null && oldPath != newPath) {
-          unawaited(_avatarStorage.remove(oldPath));
+          await _safeAvatarCleanup(oldPath);
         }
         await _local.writeProfile(updated);
         return updated;
-      } catch (_) {
-        unawaited(_avatarStorage.remove(newPath));
+      } catch (error) {
+        await _safeAvatarCleanup(newPath);
         rethrow;
       }
     });
@@ -95,12 +107,12 @@ final class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<AppResult<UnifiedProfile>> removeProfileAvatar() {
     return _guardProfile(() async {
-      _requireOnline();
+      await _requireOnline();
       final current = await _remote.fetchProfile();
       final oldPath = current.avatarPath;
       final updated = await _remote.updateAvatarPath(null);
       if (oldPath != null) {
-        unawaited(_avatarStorage.remove(oldPath));
+        await _safeAvatarCleanup(oldPath);
       }
       await _local.writeProfile(updated);
       return updated;
@@ -114,9 +126,13 @@ final class ProfileRepositoryImpl implements ProfileRepository {
   }) async {
     try {
       if (requiresNetwork) {
-        _requireOnline();
+        await _requireOnline();
       }
       return AppSuccess(await action());
+    } on AuthException {
+      return const AppFailureResult(
+        AppFailure(kind: FailureKind.network, messageKey: 'error.offline'),
+      );
     } catch (_) {
       if (allowCachedFallback) {
         final cached = await _local.readProfile();
@@ -136,6 +152,59 @@ final class ProfileRepositoryImpl implements ProfileRepository {
   Future<void> _requireOnline() async {
     if (!await _networkInfo.isConnected) {
       throw const AuthException('Offline');
+    }
+  }
+
+  @override
+  Future<AppResult<void>> retryPendingPreferenceSync() async {
+    try {
+      final pending = await _local.readPendingPreferenceSync();
+      if (pending == null) {
+        return const AppSuccess(null);
+      }
+      if (pending.userId != _remote.currentUserId) {
+        return const AppSuccess(null);
+      }
+      await _requireOnline();
+      final profile = await _remote.updatePreferences(pending.input);
+      await _local.writeProfile(profile);
+      await _local.clearPendingPreferenceSync();
+      return const AppSuccess(null);
+    } on AuthException {
+      return const AppFailureResult(
+        AppFailure(kind: FailureKind.network, messageKey: 'error.offline'),
+      );
+    } catch (_) {
+      return const AppFailureResult(
+        AppFailure(
+          kind: FailureKind.unknown,
+          messageKey: 'profile.errors.partialSync',
+        ),
+      );
+    }
+  }
+
+  UnifiedProfile _applyPreferences(
+    UnifiedProfile profile,
+    ProfilePreferencesInput input,
+  ) {
+    return profile.copyWith(
+      preferredLocale: input.preferredLocale ?? profile.preferredLocale,
+      themeMode: input.themeMode ?? profile.themeMode,
+      settings: ProfileSettings(
+        preferredContactChannel: input.preferredContactChannel,
+        productUpdatesEnabled: input.productUpdatesEnabled,
+        marketingEnabled: input.marketingEnabled,
+        reduceMotion: input.reduceMotion,
+      ),
+    );
+  }
+
+  Future<void> _safeAvatarCleanup(String path) async {
+    try {
+      await _avatarStorage.remove(path);
+    } catch (_) {
+      // Cleanup failure is intentionally contained; do not expose storage paths.
     }
   }
 }
@@ -230,10 +299,21 @@ final class DevicesRepositoryImpl implements DevicesRepository {
 
   final DevicesRemoteDataSource _remote;
   final NetworkInfo _networkInfo;
+  DateTime? _lastHeartbeatAt;
+  bool _heartbeatInFlight = false;
+  bool _currentDeviceRevoked = false;
 
   @override
   Future<AppResult<UserDevice>> registerCurrentDevice() {
-    return _guard(() => _remote.registerCurrent());
+    return _guard(() async {
+      final device = await _remote.registerCurrent();
+      _currentDeviceRevoked = device.isRevoked;
+      if (device.isRevoked) {
+        throw const AuthException('Device revoked');
+      }
+      _lastHeartbeatAt = DateTime.now();
+      return device;
+    });
   }
 
   @override
@@ -248,7 +328,28 @@ final class DevicesRepositoryImpl implements DevicesRepository {
 
   @override
   Future<AppResult<void>> refreshCurrentDeviceActivity() {
-    return _guard(_remote.heartbeat);
+    return _guard(() async {
+      if (_currentDeviceRevoked || _heartbeatInFlight) {
+        return;
+      }
+      final last = _lastHeartbeatAt;
+      if (last != null &&
+          DateTime.now().difference(last) <
+              AppDurations.deviceHeartbeatMinimumWriteInterval) {
+        return;
+      }
+      _heartbeatInFlight = true;
+      try {
+        final device = await _remote.registerCurrent();
+        _currentDeviceRevoked = device.isRevoked;
+        if (device.isRevoked) {
+          throw const AuthException('Device revoked');
+        }
+        _lastHeartbeatAt = DateTime.now();
+      } finally {
+        _heartbeatInFlight = false;
+      }
+    });
   }
 
   @override
@@ -274,6 +375,13 @@ final class DevicesRepositoryImpl implements DevicesRepository {
         );
       }
       return AppSuccess(await action());
+    } on AuthException {
+      return const AppFailureResult(
+        AppFailure(
+          kind: FailureKind.forbidden,
+          messageKey: 'devices.revokedMessage',
+        ),
+      );
     } catch (_) {
       return const AppFailureResult(
         AppFailure(

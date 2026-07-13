@@ -139,7 +139,6 @@ final class LaunchController extends GetxController {
   bool _authMustBypassOnboarding(AuthGateStatus status) {
     return status == AuthGateStatus.registrationAwaitingVerification ||
         status == AuthGateStatus.authenticatedUnverified ||
-        status == AuthGateStatus.authenticatedVerified ||
         status == AuthGateStatus.passwordRecovery;
   }
 

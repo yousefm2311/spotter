@@ -109,6 +109,8 @@ const _localizedValues = <String, Map<String, String>>{
     'profile.contact.email': 'Email',
     'profile.contact.inApp': 'In-app',
     'profile.contact.none': 'No optional contact',
+    'profile.errors.partialSync':
+        'Saved locally. Spotter will retry syncing these preferences when you are online.',
     'avatar.label': 'Profile photo',
     'avatar.chooseGallery': 'Choose photo',
     'avatar.chooseCamera': 'Take photo',
@@ -144,6 +146,8 @@ const _localizedValues = <String, Map<String, String>>{
     'devices.lastSeen': 'Last active',
     'devices.sessionGuarantee':
         'Other Spotter installations are marked revoked. Supabase session revocation is requested where the SDK supports it.',
+    'devices.revokedMessage':
+        'This device was revoked. Sign in again to continue.',
     'devices.errors.load': 'Could not load devices.',
     'devices.errors.label': 'Device label is too long.',
     'security.title': 'Security',
@@ -157,6 +161,8 @@ const _localizedValues = <String, Map<String, String>>{
     'changePassword.success':
         'Password updated. Other Spotter sessions were asked to sign out.',
     'changePassword.errors.current': 'Enter your current password.',
+    'changePassword.errors.same':
+        'Use a new password that differs from your current password.',
     'accountDeletion.title': 'Account deletion request',
     'accountDeletion.warning':
         'This submits a deletion request for review. It does not immediately delete your authentication account.',
