@@ -1,9 +1,13 @@
 import 'package:get/get.dart';
 import 'package:spotter/src/core/routing/auth_middleware.dart';
+import 'package:spotter/src/core/routing/identity_route_middleware.dart';
 import 'package:spotter/src/core/routing/password_recovery_middleware.dart';
 import 'package:spotter/src/core/routing/profile_route_middleware.dart';
 import 'package:spotter/src/features/auth/presentation/bindings/auth_bindings.dart';
 import 'package:spotter/src/features/auth/presentation/pages/auth_pages.dart';
+import 'package:spotter/src/features/identity_verification/domain/entities/identity_entities.dart';
+import 'package:spotter/src/features/identity_verification/presentation/bindings/identity_binding.dart';
+import 'package:spotter/src/features/identity_verification/presentation/pages/identity_pages.dart';
 import 'package:spotter/src/features/onboarding/presentation/bindings/onboarding_binding.dart';
 import 'package:spotter/src/features/onboarding/presentation/pages/launch_page.dart';
 import 'package:spotter/src/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -30,6 +34,21 @@ abstract final class AppRoutes {
   static const security = '/profile/security';
   static const changePassword = '/profile/security/change-password';
   static const deleteAccount = '/profile/security/delete-account';
+  static const identity = '/identity';
+  static const identityConsent = '/identity/consent';
+  static const identityDocument = '/identity/document';
+  static const identityDocumentFront = '/identity/document/front';
+  static const identityDocumentBack = '/identity/document/back';
+  static const identityDocumentReview = '/identity/document/review';
+  static const identityOcrProcessing = '/identity/ocr-processing';
+  static const identityDataReview = '/identity/data-review';
+  static const identityFaceIntro = '/identity/face-intro';
+  static const identityFaceCapture = '/identity/face-capture';
+  static const identityLiveness = '/identity/liveness';
+  static const identitySubmitting = '/identity/submitting';
+  static const identityStatus = '/identity/status';
+  static const identityResubmit = '/identity/resubmit';
+  static const identityExpired = '/identity/expired';
 
   static List<GetPage<dynamic>> pages() {
     return [
@@ -137,6 +156,110 @@ abstract final class AppRoutes {
         page: AccountDeletionPage.new,
         binding: AccountDeletionBinding(),
         middlewares: [ProfileRouteMiddleware()],
+      ),
+      GetPage(
+        name: identity,
+        page: IdentityOverviewPage.new,
+        binding: IdentityBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityConsent,
+        page: IdentityConsentPage.new,
+        binding: IdentityConsentBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityDocument,
+        page: IdentityDocumentPage.new,
+        binding: IdentityDocumentBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityDocumentFront,
+        page: () =>
+            const IdentityDocumentCapturePage(side: IdentityDocumentSide.front),
+        binding: IdentityDocumentBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityDocumentBack,
+        page: () =>
+            const IdentityDocumentCapturePage(side: IdentityDocumentSide.back),
+        binding: IdentityDocumentBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityDocumentReview,
+        page: IdentityDocumentReviewPage.new,
+        binding: IdentityDocumentBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityOcrProcessing,
+        page: () => const IdentityProcessingPage(
+          titleKey: 'identity.ocr.processingTitle',
+          bodyKey: 'identity.ocr.processingBody',
+          nextRoute: identityDataReview,
+        ),
+        binding: IdentityDocumentBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityDataReview,
+        page: IdentityDataReviewPage.new,
+        binding: IdentityDocumentBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityFaceIntro,
+        page: IdentityFaceIntroPage.new,
+        binding: IdentityFaceBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityFaceCapture,
+        page: IdentityFaceCapturePage.new,
+        binding: IdentityFaceBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityLiveness,
+        page: () => const IdentityProcessingPage(
+          titleKey: 'identity.liveness.title',
+          bodyKey: 'identity.liveness.body',
+          nextRoute: identityStatus,
+        ),
+        binding: IdentityFaceBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identitySubmitting,
+        page: () => const IdentityProcessingPage(
+          titleKey: 'identity.submitting.title',
+          bodyKey: 'identity.submitting.body',
+          nextRoute: identityStatus,
+        ),
+        binding: IdentityFaceBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityStatus,
+        page: IdentityStatusPage.new,
+        binding: IdentityStatusBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityResubmit,
+        page: IdentityResubmitPage.new,
+        binding: IdentityBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityExpired,
+        page: IdentityExpiredPage.new,
+        binding: IdentityBinding(),
+        middlewares: [IdentityRouteMiddleware()],
       ),
     ];
   }

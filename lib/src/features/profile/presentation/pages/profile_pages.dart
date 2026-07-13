@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:spotter/src/core/routing/identity_route_middleware.dart';
 import 'package:spotter/src/core/network/network_status_controller.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
 import 'package:spotter/src/features/profile/domain/entities/profile_entities.dart';
@@ -60,6 +61,15 @@ final class ProfilePage extends GetView<ProfileController> {
                     value: _eligibilityKey(
                       profile.executionEligibilityStatus,
                     ).tr,
+                  ),
+                  _NavTile(
+                    title: _identityActionKey(
+                      profile.executionEligibilityStatus,
+                    ).tr,
+                    icon: Icons.verified_user_outlined,
+                    route: IdentityRouteMiddleware.routeForEligibility(
+                      profile.executionEligibilityStatus,
+                    ),
                   ),
                   _InfoRow(
                     label: 'profile.completion.required'.tr,
@@ -977,6 +987,21 @@ String _accountStatusKey(ProfileAccountStatus value) {
 
 String _eligibilityKey(ExecutionEligibilityStatus value) {
   return 'profile.eligibility.${value.name}';
+}
+
+String _identityActionKey(ExecutionEligibilityStatus status) {
+  return switch (status) {
+    ExecutionEligibilityStatus.notStarted => 'identity.profile.verifyAction',
+    ExecutionEligibilityStatus.incomplete => 'identity.profile.continueAction',
+    ExecutionEligibilityStatus.pendingReview => 'identity.profile.statusAction',
+    ExecutionEligibilityStatus.verified => 'identity.profile.verifiedAction',
+    ExecutionEligibilityStatus.requiresUpdate =>
+      'identity.profile.updateAction',
+    ExecutionEligibilityStatus.rejected => 'identity.profile.reasonAction',
+    ExecutionEligibilityStatus.expired => 'identity.profile.reverifyAction',
+    ExecutionEligibilityStatus.temporarilyRestricted ||
+    ExecutionEligibilityStatus.unknown => 'identity.profile.statusAction',
+  };
 }
 
 String _freshnessKey(ProfileDataFreshness value) {

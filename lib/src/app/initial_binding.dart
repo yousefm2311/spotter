@@ -12,6 +12,7 @@ import 'package:spotter/src/core/theme/theme_controller.dart';
 import 'package:spotter/src/features/auth/domain/auth_repository.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
+import 'package:spotter/src/features/identity_verification/presentation/bindings/identity_binding.dart';
 import 'package:spotter/src/features/onboarding/presentation/controllers/onboarding_access_controller.dart';
 import 'package:spotter/src/features/profile/presentation/bindings/profile_binding.dart';
 import 'package:spotter/src/features/profile/presentation/controllers/profile_controllers.dart';
@@ -68,6 +69,7 @@ final class InitialBinding extends Bindings {
     );
     if (_bootstrap.supabaseClient != null) {
       registerProfileDependencies();
+      registerIdentityDependencies();
       Get.put(
         DeviceSecurityController(
           authGateController: Get.find<AuthGateController>(),

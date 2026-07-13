@@ -249,16 +249,15 @@ Phase 25: Business Workspaces
 
 Phase 26: Home Care Future Scope
 
-Only Phase 0, Phase 1, Phase 2, and Phase 3 are in the current implementation
-scope. Stop before Phase 4 and do not start any later phase without explicit
-approval.
+Only Phase 0, Phase 1, Phase 2, Phase 3, and the Phase 4 secure KYC
+orchestration foundation are in the current implementation scope. Stop before
+Phase 5 and do not start any later phase without explicit approval.
 
 ## Future Data Model Reference
 
-Future phases may add tables such as `user_private_data`, `user_settings`,
-`user_devices`, `identity_verifications`, `identity_documents`,
-`execution_eligibility`, `availability_sessions`, `availability_schedules`,
-`work_areas`, `mission_types`, `missions`, `mission_participants`,
+Future phases may add tables such as `availability_sessions`,
+`availability_schedules`, `work_areas`, `mission_types`, `missions`,
+`mission_participants`,
 `mission_checklists`, `mission_evidence`, `mission_offers`,
 `mission_status_events`, `mission_location_points`, `mission_checkins`,
 `mission_messages`, `wallets`, `wallet_ledger_entries`, `payment_intents`,
@@ -399,6 +398,18 @@ needs network. Retry: upload/OCR with limits. Permissions: camera at capture.
 Notifications: approval, rejection, expiry. Security: redact logs; no national
 ID in profile. Tests: OCR mapping, storage policy, RLS, state transitions.
 Done: mission execution remains blocked until eligibility passes.
+
+Implementation status: the secure provider-neutral orchestration foundation is
+implemented for Egyptian national ID only. The app supports protected identity
+routes, profile entry points, consent capture, camera-only front/back capture,
+private Storage upload metadata, server-side state transitions, realtime status
+observation, execution eligibility rows, RLS, Edge Function boundaries,
+provider abstractions, and CI jobs for Edge Function checks.
+
+Provider status: no approved production OCR, liveness, or face-match provider
+is configured. The production path must return provider unavailable and must not
+fake OCR, liveness, face match, manual approval, or final verification. Final
+eligibility changes require trusted server-side decisions only.
 
 ### Phase 5: Unified Home
 
