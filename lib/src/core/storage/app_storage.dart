@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 abstract final class AppStorageKeys {
   static const onboardingCompleted = 'onboarding.completed';
+  static const currentInstallationId = 'profile.current_installation_id';
 }
 
 abstract interface class AppLocalStorage {

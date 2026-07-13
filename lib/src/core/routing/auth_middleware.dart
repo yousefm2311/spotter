@@ -16,12 +16,12 @@ final class AuthRouteMiddleware extends GetMiddleware {
     }
     if (route == AppRoutes.verifyEmail && !gate.isUnverified) {
       return RouteSettings(
-        name: gate.isVerified ? AppRoutes.authComplete : AppRoutes.login,
+        name: gate.isVerified ? AppRoutes.profile : AppRoutes.login,
       );
     }
     if ((route == AppRoutes.login || route == AppRoutes.signUp) &&
         gate.isVerified) {
-      return const RouteSettings(name: AppRoutes.authComplete);
+      return const RouteSettings(name: AppRoutes.profile);
     }
     return null;
   }

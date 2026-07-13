@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
+            VALUE "CompanyName", "com.yousefm2311" "\0"
             VALUE "FileDescription", "spotter" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "spotter" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 yousefm2311. All rights reserved." "\0"
             VALUE "OriginalFilename", "spotter.exe" "\0"
             VALUE "ProductName", "spotter" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

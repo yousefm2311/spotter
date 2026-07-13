@@ -1,3 +1,5 @@
+import 'package:spotter/src/core/validation/password_policy.dart';
+
 final class AuthValidators {
   const AuthValidators._();
 
@@ -13,11 +15,7 @@ final class AuthValidators {
   }
 
   static String? password(String value) {
-    final hasLetters = RegExp('[A-Za-z]').hasMatch(value);
-    final hasNumbers = RegExp(r'\d').hasMatch(value);
-    return value.length >= 8 && hasLetters && hasNumbers
-        ? null
-        : 'error.password';
+    return PasswordPolicy.validate(value)?.messageKey;
   }
 
   static String? confirmPassword(String value, String password) {

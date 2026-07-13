@@ -14,9 +14,12 @@ import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/domain/auth_repository.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
+import 'package:spotter/src/features/onboarding/presentation/controllers/onboarding_access_controller.dart';
+import 'package:spotter/src/features/profile/domain/repositories/profile_repositories.dart';
 
 import '../../fakes/fake_storage.dart';
 import '../auth/fake_auth_repository.dart';
+import '../profile/fake_profile_repositories.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -171,7 +174,7 @@ void main() {
     },
   );
 
-  testWidgets('verified user routes to existing authenticated destination', (
+  testWidgets('verified user without onboarding routes to onboarding', (
     tester,
   ) async {
     authRepository.state = const AuthSessionState(
@@ -188,8 +191,33 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(Get.currentRoute, AppRoutes.authComplete);
-    expect(find.text('Authentication complete'), findsOneWidget);
+    expect(Get.currentRoute, AppRoutes.onboarding);
+  });
+
+  testWidgets('verified onboarded user routes to profile destination', (
+    tester,
+  ) async {
+    storage.setString(AppStorageKeys.onboardingCompleted, 'completed');
+    authRepository.state = const AuthSessionState(
+      status: AuthGateStatus.authenticatedVerified,
+      user: AuthUser(
+        id: 'user-1',
+        email: 'user@example.com',
+        isEmailVerified: true,
+      ),
+    );
+
+    await tester.pumpWidget(
+      _Harness(
+        storage: storage,
+        repository: authRepository,
+        onboardingCompletedForAccess: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, AppRoutes.profile);
+    expect(find.text('Profile'), findsOneWidget);
   });
 
   testWidgets('active password recovery bypasses onboarding', (tester) async {
@@ -384,6 +412,7 @@ final class _Harness extends StatelessWidget {
     this.themeMode = ThemeMode.light,
     this.textScaler = TextScaler.noScaling,
     this.initialRoute = AppRoutes.launch,
+    this.onboardingCompletedForAccess = false,
   });
 
   final FakeLocalStorage storage;
@@ -393,6 +422,7 @@ final class _Harness extends StatelessWidget {
   final ThemeMode themeMode;
   final TextScaler textScaler;
   final String initialRoute;
+  final bool onboardingCompletedForAccess;
 
   @override
   Widget build(BuildContext context) {
@@ -406,6 +436,20 @@ final class _Harness extends StatelessWidget {
           );
           Get.put<AppLocalStorage>(storage, permanent: true);
           Get.put<AuthRepository>(repository, permanent: true);
+          Get.put(
+            OnboardingAccessController(completed: onboardingCompletedForAccess),
+            permanent: true,
+          );
+          Get.put<ProfileRepository>(FakeProfileRepository(), permanent: true);
+          Get.put<SavedPlacesRepository>(
+            FakeSavedPlacesRepository(),
+            permanent: true,
+          );
+          Get.put<DevicesRepository>(FakeDevicesRepository(), permanent: true);
+          Get.put<SecurityRepository>(
+            FakeSecurityRepository(),
+            permanent: true,
+          );
           Get.put(AuthUseCases(repository), permanent: true);
           Get.put(NetworkStatusController.alwaysOnline(), permanent: true);
           Get.put(authGate, permanent: true);

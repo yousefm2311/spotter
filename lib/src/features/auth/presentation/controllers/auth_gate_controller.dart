@@ -71,7 +71,7 @@ final class AuthGateController extends GetxController {
       AuthGateStatus.configurationError => AppRoutes.configuration,
       AuthGateStatus.registrationAwaitingVerification => AppRoutes.verifyEmail,
       AuthGateStatus.authenticatedUnverified => AppRoutes.verifyEmail,
-      AuthGateStatus.authenticatedVerified => AppRoutes.authComplete,
+      AuthGateStatus.authenticatedVerified => AppRoutes.profile,
       AuthGateStatus.passwordRecovery => AppRoutes.resetPassword,
       AuthGateStatus.initializing => AppRoutes.authGate,
       _ => AppRoutes.login,

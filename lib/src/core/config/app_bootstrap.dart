@@ -17,8 +17,11 @@ final class AppBootstrap {
     required this.authRepository,
     required this.localStorage,
     required this.secureStorage,
+    required this.networkInfo,
+    required this.supabaseClient,
     required this.initialThemeMode,
     required this.initialLocale,
+    required this.onboardingCompleted,
   });
 
   final AppConfig config;
@@ -26,8 +29,11 @@ final class AppBootstrap {
   final AuthRepository authRepository;
   final AppLocalStorage localStorage;
   final SecureKeyValueStorage secureStorage;
+  final NetworkInfo networkInfo;
+  final SupabaseClient? supabaseClient;
   final ThemeMode initialThemeMode;
   final Locale initialLocale;
+  final bool onboardingCompleted;
 
   bool get isConfigurationValid => configurationErrors.isEmpty;
 
@@ -38,10 +44,14 @@ final class AppBootstrap {
     final localStorage = SharedPreferencesAppLocalStorage(preferences);
     final initialThemeMode = await resolveInitialThemeMode(localStorage);
     final initialLocale = await resolveInitialLocale(localStorage);
+    final onboardingCompleted =
+        await localStorage.readString(AppStorageKeys.onboardingCompleted) ==
+        'completed';
     const secureStorage = FlutterSecureKeyValueStorage(FlutterSecureStorage());
     final networkInfo = ConnectivityNetworkInfo(Connectivity());
 
     AuthRemoteDataSource? remoteDataSource;
+    SupabaseClient? supabaseClient;
     if (configurationErrors.isEmpty) {
       await Supabase.initialize(
         url: config.supabaseUrl,
@@ -51,7 +61,8 @@ final class AppBootstrap {
         ),
       );
       final supabase = Supabase.instance;
-      remoteDataSource = SupabaseAuthRemoteDataSource(supabase.client);
+      supabaseClient = supabase.client;
+      remoteDataSource = SupabaseAuthRemoteDataSource(supabaseClient);
     }
 
     return AppBootstrap(
@@ -66,8 +77,11 @@ final class AppBootstrap {
       ),
       localStorage: localStorage,
       secureStorage: secureStorage,
+      networkInfo: networkInfo,
+      supabaseClient: supabaseClient,
       initialThemeMode: initialThemeMode,
       initialLocale: initialLocale,
+      onboardingCompleted: onboardingCompleted,
     );
   }
 
