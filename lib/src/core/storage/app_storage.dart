@@ -1,6 +1,10 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+abstract final class AppStorageKeys {
+  static const onboardingCompleted = 'onboarding.completed';
+}
+
 abstract interface class AppLocalStorage {
   Future<bool> readBool(String key);
   Future<void> writeBool(String key, bool value);

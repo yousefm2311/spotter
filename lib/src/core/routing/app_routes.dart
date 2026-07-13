@@ -3,9 +3,14 @@ import 'package:spotter/src/core/routing/auth_middleware.dart';
 import 'package:spotter/src/core/routing/password_recovery_middleware.dart';
 import 'package:spotter/src/features/auth/presentation/bindings/auth_bindings.dart';
 import 'package:spotter/src/features/auth/presentation/pages/auth_pages.dart';
+import 'package:spotter/src/features/onboarding/presentation/bindings/onboarding_binding.dart';
+import 'package:spotter/src/features/onboarding/presentation/pages/launch_page.dart';
+import 'package:spotter/src/features/onboarding/presentation/pages/onboarding_page.dart';
 
 abstract final class AppRoutes {
-  static const authGate = '/';
+  static const launch = '/';
+  static const authGate = '/auth/gate';
+  static const onboarding = '/onboarding';
   static const configuration = '/configuration';
   static const login = '/auth/login';
   static const signUp = '/auth/sign-up';
@@ -16,6 +21,12 @@ abstract final class AppRoutes {
 
   static List<GetPage<dynamic>> pages() {
     return [
+      GetPage(name: launch, page: LaunchPage.new, binding: LaunchBinding()),
+      GetPage(
+        name: onboarding,
+        page: OnboardingPage.new,
+        binding: OnboardingBinding(),
+      ),
       GetPage(
         name: authGate,
         page: AuthGatePage.new,

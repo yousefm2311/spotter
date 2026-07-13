@@ -18,7 +18,7 @@ final class SpotterApp extends StatelessWidget {
       title: 'Spotter',
       debugShowCheckedModeBanner: false,
       initialBinding: InitialBinding(bootstrap),
-      initialRoute: AppRoutes.authGate,
+      initialRoute: AppRoutes.launch,
       getPages: AppRoutes.pages(),
       translations: AppTranslations(),
       locale: bootstrap.initialLocale,
