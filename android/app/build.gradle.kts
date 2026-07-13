@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.spotter"
+    namespace = "com.yousefm2311.spotter"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.spotter"
+        applicationId = "com.yousefm2311.spotter"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

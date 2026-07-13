@@ -49,6 +49,7 @@ const _localizedValues = <String, Map<String, String>>{
     'error.offline': 'You appear to be offline.',
     'error.generic': 'Something went wrong. Try again.',
     'error.rateLimited': 'Too many attempts. Try again later.',
+    'error.invalidLink': 'This authentication link is invalid or expired.',
     'success.resetSent':
         'If this email can receive password reset instructions, a link will be sent.',
     'success.verificationSent': 'Verification email sent.',
@@ -97,6 +98,7 @@ const _localizedValues = <String, Map<String, String>>{
     'error.offline': 'يبدو أنك غير متصل بالإنترنت.',
     'error.generic': 'حدث خطأ. حاول مرة أخرى.',
     'error.rateLimited': 'محاولات كثيرة. حاول لاحقا.',
+    'error.invalidLink': 'رابط المصادقة غير صالح أو منتهي.',
     'success.resetSent':
         'إذا كان هذا البريد يمكنه استقبال تعليمات الاستعادة، سيتم إرسال رابط.',
     'success.verificationSent': 'تم إرسال بريد التفعيل.',

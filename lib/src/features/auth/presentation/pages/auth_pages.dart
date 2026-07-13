@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spotter/src/core/network/network_status_controller.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
+import 'package:spotter/src/core/routing/deep_link_controller.dart';
 import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_form_controller.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
@@ -269,6 +270,7 @@ final class ResetPasswordPage extends GetView<ResetPasswordController> {
       title: 'auth.reset.title'.tr,
       subtitle: 'auth.login.subtitle'.tr,
       formController: controller,
+      extraBannerKey: Get.find<DeepLinkController>().invalidLinkKey,
       child: Column(
         children: [
           Obx(
@@ -327,11 +329,13 @@ final class _AuthScaffold extends StatelessWidget {
     required this.subtitle,
     required this.child,
     this.formController,
+    this.extraBannerKey,
   });
 
   final String title;
   final String subtitle;
   final AuthFormController? formController;
+  final RxnString? extraBannerKey;
   final Widget child;
 
   @override
@@ -353,6 +357,29 @@ final class _AuthScaffold extends StatelessWidget {
                 if (formController != null)
                   Obx(() {
                     final banner = formController!.bannerKey.value;
+                    if (banner == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.errorContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            banner.tr,
+                            style: TextStyle(color: scheme.onErrorContainer),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                if (extraBannerKey != null)
+                  Obx(() {
+                    final banner = extraBannerKey!.value;
                     if (banner == null) {
                       return const SizedBox.shrink();
                     }

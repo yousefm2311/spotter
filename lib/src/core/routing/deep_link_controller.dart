@@ -2,14 +2,32 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:get/get.dart';
+import 'package:spotter/src/core/config/app_config.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
+import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
 
 final class DeepLinkController extends GetxController {
-  DeepLinkController(this._appLinks);
-  DeepLinkController.disabled() : _appLinks = null;
+  DeepLinkController({
+    required AppLinks appLinks,
+    required AppConfig config,
+    required AuthGateController authGateController,
+  }) : _appLinks = appLinks,
+       _config = config,
+       _authGateController = authGateController;
+
+  DeepLinkController.disabled({
+    required AppConfig config,
+    required AuthGateController authGateController,
+  }) : _appLinks = null,
+       _config = config,
+       _authGateController = authGateController;
 
   final AppLinks? _appLinks;
+  final AppConfig _config;
+  final AuthGateController _authGateController;
+  final invalidLinkKey = RxnString();
   StreamSubscription<Uri>? _subscription;
+  String? _lastCallbackKey;
 
   @override
   Future<void> onInit() async {
@@ -20,19 +38,46 @@ final class DeepLinkController extends GetxController {
     }
     final initialLink = await appLinks.getInitialLink();
     if (initialLink != null) {
-      _handle(initialLink);
+      handleIncomingLink(initialLink);
     }
-    _subscription = appLinks.uriLinkStream.listen(_handle);
+    _subscription = appLinks.uriLinkStream.listen(handleIncomingLink);
   }
 
-  void _handle(Uri uri) {
-    final path = uri.host == 'auth' ? uri.path : uri.path;
-    if (path.contains('reset-password')) {
-      Get.toNamed(AppRoutes.resetPassword);
-      return;
+  bool handleIncomingLink(Uri uri) {
+    invalidLinkKey.value = null;
+    if (!_hasExpectedOrigin(uri)) {
+      _markInvalidIfRecovering();
+      return false;
     }
-    if (path.contains('verify-email')) {
+    final callbackKey = '${uri.scheme}://${uri.host}${uri.path}';
+    if (_lastCallbackKey == callbackKey) {
+      return true;
+    }
+    if (uri.path == '/verify-email') {
+      _lastCallbackKey = callbackKey;
       Get.toNamed(AppRoutes.verifyEmail);
+      return true;
+    }
+    if (uri.path == '/reset-password') {
+      if (!_authGateController.hasActivePasswordRecovery) {
+        _markInvalidIfRecovering();
+        return false;
+      }
+      _lastCallbackKey = callbackKey;
+      Get.toNamed(AppRoutes.resetPassword);
+      return true;
+    }
+    _markInvalidIfRecovering();
+    return false;
+  }
+
+  bool _hasExpectedOrigin(Uri uri) {
+    return uri.scheme == _config.deepLinkScheme && uri.host == 'auth';
+  }
+
+  void _markInvalidIfRecovering() {
+    if (_authGateController.hasActivePasswordRecovery) {
+      invalidLinkKey.value = 'error.invalidLink';
     }
   }
 

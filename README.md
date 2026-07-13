@@ -4,8 +4,8 @@ Spotter is a Flutter application foundation for a unified account marketplace
 where the same user account can request services and perform services after
 the required identity verification.
 
-Before implementing or changing any Feature, read
-`docs/spotter-master-specification.md` completely.
+Before implementing or changing any Feature, read the entire
+`docs/spotter-master-specification.md` file completely.
 
 ## Current Scope
 
@@ -32,6 +32,8 @@ not implemented in this phase.
 - Flutter 3.41.9 or newer stable
 - Dart 3.11.5 or newer
 - Supabase project for runtime authentication
+- Android application ID and namespace: `com.yousefm2311.spotter`
+- iOS bundle identifier: `com.yousefm2311.spotter`
 
 ## Runtime Configuration
 

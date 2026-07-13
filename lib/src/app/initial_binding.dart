@@ -29,7 +29,6 @@ final class InitialBinding extends Bindings {
       permanent: true,
     );
     Get.put(NetworkStatusController(Connectivity()), permanent: true);
-    Get.put(DeepLinkController(AppLinks()), permanent: true);
     Get.put(
       ThemeController(Get.find<AppLocalStorage>(), _bootstrap.initialThemeMode),
       permanent: true,
@@ -42,6 +41,14 @@ final class InitialBinding extends Bindings {
       AuthGateController(
         useCases: Get.find<AuthUseCases>(),
         configurationValid: _bootstrap.isConfigurationValid,
+      ),
+      permanent: true,
+    );
+    Get.put(
+      DeepLinkController(
+        appLinks: AppLinks(),
+        config: Get.find<AppConfig>(),
+        authGateController: Get.find<AuthGateController>(),
       ),
       permanent: true,
     );
