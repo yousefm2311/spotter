@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(22);
 
 create or replace function public.identity_test_set_auth(test_user_id uuid)
 returns void

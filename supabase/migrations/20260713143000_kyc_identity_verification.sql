@@ -406,9 +406,12 @@ declare
   current_row public.identity_verifications;
 begin
   perform public.identity_assert_active_user();
+  if nullif(trim(idempotency_key), '') is null then
+    raise exception 'idempotency key required' using errcode = '22023';
+  end if;
   select * into current_row
   from public.identity_verifications
-  where id = verification_id and user_id = auth.uid()
+  where id = identity_record_consent.verification_id and user_id = auth.uid()
   for update;
   if current_row.id is null then
     raise exception 'verification not found' using errcode = 'P0002';
@@ -426,7 +429,7 @@ begin
     consent_version = identity_record_consent.consent_version,
     policy_version = identity_record_consent.policy_version,
     consented_at = now()
-  where id = verification_id
+  where id = identity_record_consent.verification_id
   returning * into current_row;
   return current_row;
 end;
@@ -452,12 +455,15 @@ declare
   next_status text;
 begin
   perform public.identity_assert_active_user();
-  if side not in ('front', 'back') then
+  if nullif(trim(idempotency_key), '') is null then
+    raise exception 'idempotency key required' using errcode = '22023';
+  end if;
+  if identity_confirm_document.side not in ('front', 'back') then
     raise exception 'invalid document side' using errcode = '22023';
   end if;
   select * into current_row
   from public.identity_verifications
-  where id = verification_id and user_id = auth.uid()
+  where id = identity_confirm_document.verification_id and user_id = auth.uid()
   for update;
   if current_row.id is null then
     raise exception 'verification not found' using errcode = 'P0002';
@@ -465,7 +471,7 @@ begin
   if current_row.status = 'provider_unavailable' then
     raise exception 'provider unavailable' using errcode = 'P0001';
   end if;
-  path := auth.uid()::text || '/' || verification_id::text || '/' || side || '-' || sha256_hash || '.jpg';
+  path := auth.uid()::text || '/' || identity_confirm_document.verification_id::text || '/' || identity_confirm_document.side || '-' || identity_confirm_document.sha256_hash || '.jpg';
 
   insert into public.identity_documents(
     verification_id,
@@ -479,13 +485,13 @@ begin
     confirmed_at
   )
   values (
-    verification_id,
+    identity_confirm_document.verification_id,
     auth.uid(),
-    side,
+    identity_confirm_document.side,
     path,
-    mime_type,
-    byte_size,
-    lower(sha256_hash),
+    identity_confirm_document.mime_type,
+    identity_confirm_document.byte_size,
+    lower(identity_confirm_document.sha256_hash),
     'confirmed',
     now()
   )
@@ -498,11 +504,11 @@ begin
       confirmed_at = now()
   returning * into document;
 
-  next_status := case when side = 'front' then 'document_back_required' else 'document_review_required' end;
+  next_status := case when identity_confirm_document.side = 'front' then 'document_back_required' else 'document_review_required' end;
   update public.identity_verifications
   set status = next_status,
       current_step = public.identity_step_for_status(next_status)
-  where id = verification_id
+  where id = identity_confirm_document.verification_id
     and status in ('document_front_required', 'document_back_required', 'document_review_required')
   returning * into current_row;
   return document;
@@ -524,9 +530,12 @@ declare
   back_count integer;
 begin
   perform public.identity_assert_active_user();
+  if nullif(trim(idempotency_key), '') is null then
+    raise exception 'idempotency key required' using errcode = '22023';
+  end if;
   select * into current_row
   from public.identity_verifications
-  where id = verification_id and user_id = auth.uid()
+  where id = identity_submit_documents.verification_id and user_id = auth.uid()
   for update;
   if current_row.id is null then
     raise exception 'verification not found' using errcode = 'P0002';
@@ -540,7 +549,7 @@ begin
   set status = case when provider_availability = 'configured' then 'ocr_processing' else 'provider_unavailable' end,
       current_step = case when provider_availability = 'configured' then 'ocr_processing' else 'provider_unavailable' end,
       documents_submitted_at = now()
-  where id = verification_id
+  where id = identity_submit_documents.verification_id
   returning * into current_row;
   return current_row;
 end;
@@ -559,9 +568,12 @@ declare
   current_row public.identity_verifications;
 begin
   perform public.identity_assert_active_user();
+  if nullif(trim(idempotency_key), '') is null then
+    raise exception 'idempotency key required' using errcode = '22023';
+  end if;
   select * into current_row
   from public.identity_verifications
-  where id = verification_id and user_id = auth.uid()
+  where id = identity_provider_unavailable_action.verification_id and user_id = auth.uid()
   for update;
   if current_row.id is null then
     raise exception 'verification not found' using errcode = 'P0002';
@@ -570,7 +582,7 @@ begin
   set status = 'provider_unavailable',
       current_step = 'provider_unavailable',
       provider_availability = public.identity_current_provider_availability()
-  where id = verification_id
+  where id = identity_provider_unavailable_action.verification_id
   returning * into current_row;
   return current_row;
 end;
