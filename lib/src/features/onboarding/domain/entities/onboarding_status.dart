@@ -1,0 +1,1 @@
+enum OnboardingStatus { incomplete, completed }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="spotter_splash_light">#FAFAF8</color>
+    <color name="spotter_splash_dark">#111315</color>
+    <color name="spotter_primary">#2457FF</color>
+</resources>
+

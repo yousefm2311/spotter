@@ -20,6 +20,7 @@ final class AuthGateController extends GetxController {
   final pendingVerificationEmail = RxnString();
   final passwordRecovery = Rxn<PasswordRecoveryState>();
   StreamSubscription<AuthSessionState>? _subscription;
+  bool _routingEnabled = false;
 
   bool get isVerified => status.value == AuthGateStatus.authenticatedVerified;
   bool get isUnverified =>
@@ -56,6 +57,27 @@ final class AuthGateController extends GetxController {
     _applyState(state);
   }
 
+  void enableRouting() {
+    _routingEnabled = true;
+  }
+
+  void routeForCurrentState() {
+    enableRouting();
+    _routeFor(status.value);
+  }
+
+  String targetForStatus(AuthGateStatus value) {
+    return switch (value) {
+      AuthGateStatus.configurationError => AppRoutes.configuration,
+      AuthGateStatus.registrationAwaitingVerification => AppRoutes.verifyEmail,
+      AuthGateStatus.authenticatedUnverified => AppRoutes.verifyEmail,
+      AuthGateStatus.authenticatedVerified => AppRoutes.authComplete,
+      AuthGateStatus.passwordRecovery => AppRoutes.resetPassword,
+      AuthGateStatus.initializing => AppRoutes.authGate,
+      _ => AppRoutes.login,
+    };
+  }
+
   void _applyResult(AppResult<AuthSessionState> result) {
     result.when(
       success: _applyState,
@@ -84,19 +106,13 @@ final class AuthGateController extends GetxController {
       pendingVerificationEmail.value = null;
     }
     passwordRecovery.value = state.passwordRecovery;
-    _routeFor(state.status);
+    if (_routingEnabled) {
+      _routeFor(state.status);
+    }
   }
 
   void _routeFor(AuthGateStatus value) {
-    final target = switch (value) {
-      AuthGateStatus.configurationError => AppRoutes.configuration,
-      AuthGateStatus.registrationAwaitingVerification => AppRoutes.verifyEmail,
-      AuthGateStatus.authenticatedUnverified => AppRoutes.verifyEmail,
-      AuthGateStatus.authenticatedVerified => AppRoutes.authComplete,
-      AuthGateStatus.passwordRecovery => AppRoutes.resetPassword,
-      AuthGateStatus.initializing => AppRoutes.authGate,
-      _ => AppRoutes.login,
-    };
+    final target = targetForStatus(value);
     if (Get.currentRoute != target) {
       Get.offAllNamed(target);
     }

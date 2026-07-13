@@ -13,9 +13,10 @@ Implemented scope stops at:
 
 - Phase 0: project foundation
 - Phase 1: authentication foundation
+- Phase 2: native splash, launch orchestration, and onboarding
 
-Onboarding, KYC, home, missions, wallet, notifications, and availability are
-not implemented in this phase.
+Unified profile, KYC, home, missions, wallet, notifications, and availability
+are not implemented in this phase.
 
 ## Architecture
 

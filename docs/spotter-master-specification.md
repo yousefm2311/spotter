@@ -249,8 +249,8 @@ Phase 25: Business Workspaces
 
 Phase 26: Home Care Future Scope
 
-Only Phase 0 and Phase 1 are in the current implementation scope. Stop before
-Onboarding and do not start any later phase without explicit approval.
+Only Phase 0, Phase 1, and Phase 2 are in the current implementation scope.
+Stop before Phase 3 and do not start any later phase without explicit approval.
 
 ## Future Data Model Reference
 
