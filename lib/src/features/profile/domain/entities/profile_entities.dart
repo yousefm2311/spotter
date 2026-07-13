@@ -109,6 +109,20 @@ final class ProfileSettings {
 
 enum ProfileDataFreshness { fresh, cached, stale, partial }
 
+final class ProfileSnapshot {
+  const ProfileSnapshot({
+    required this.profile,
+    required this.freshness,
+    this.partialFailureKey,
+  });
+
+  final UnifiedProfile profile;
+  final ProfileDataFreshness freshness;
+  final String? partialFailureKey;
+
+  bool get isFresh => freshness == ProfileDataFreshness.fresh;
+}
+
 final class AccountDeletionState {
   const AccountDeletionState({
     required this.status,

@@ -173,6 +173,9 @@ final class SupabaseAuthRepository implements AuthRepository {
         );
       }
       await _localStorage.remove(_pendingVerificationEmailKey);
+      if (state.status == AuthGateStatus.authenticatedVerified) {
+        await _secureStorage.delete(AppStorageKeys.currentInstallationId);
+      }
       return state;
     });
   }

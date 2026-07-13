@@ -111,6 +111,13 @@ const _localizedValues = <String, Map<String, String>>{
     'profile.contact.none': 'No optional contact',
     'profile.errors.partialSync':
         'Saved locally. Spotter will retry syncing these preferences when you are online.',
+    'profile.freshness.fresh': 'Profile is current.',
+    'profile.freshness.cached':
+        'Showing cached Profile data. Security-sensitive state may be stale.',
+    'profile.freshness.stale':
+        'Showing stale Profile data. Pull to refresh when online.',
+    'profile.freshness.partial':
+        'Showing saved Profile data. The latest refresh did not fully complete.',
     'avatar.label': 'Profile photo',
     'avatar.chooseGallery': 'Choose photo',
     'avatar.chooseCamera': 'Take photo',

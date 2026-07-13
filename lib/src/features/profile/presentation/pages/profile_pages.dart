@@ -41,6 +41,10 @@ final class ProfilePage extends GetView<ProfileController> {
                   message:
                       (controller.errorKey.value ?? 'profile.errors.load').tr,
                 ),
+              if (controller.freshness.value != ProfileDataFreshness.fresh)
+                _InlineError(
+                  message: _freshnessKey(controller.freshness.value).tr,
+                ),
               _ProfileHeader(profile: profile),
               const SizedBox(height: 20),
               _Section(
@@ -973,6 +977,10 @@ String _accountStatusKey(ProfileAccountStatus value) {
 
 String _eligibilityKey(ExecutionEligibilityStatus value) {
   return 'profile.eligibility.${value.name}';
+}
+
+String _freshnessKey(ProfileDataFreshness value) {
+  return 'profile.freshness.${value.name}';
 }
 
 String _contactKey(PreferredContactChannel value) {

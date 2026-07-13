@@ -49,8 +49,8 @@ final class AvatarUploadInput {
 }
 
 abstract interface class ProfileRepository {
-  Future<AppResult<UnifiedProfile>> getMyProfile();
-  Future<AppResult<UnifiedProfile>> refreshMyProfile();
+  Future<AppResult<ProfileSnapshot>> getMyProfile();
+  Future<AppResult<ProfileSnapshot>> refreshMyProfile();
   Future<AppResult<UnifiedProfile>> updateMyProfile(ProfileUpdateInput input);
   Future<AppResult<UnifiedProfile>> updateProfilePreferences(
     ProfilePreferencesInput input,

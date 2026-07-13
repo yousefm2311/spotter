@@ -25,25 +25,76 @@ final class ProfileRepositoryImpl implements ProfileRepository {
   final NetworkInfo _networkInfo;
 
   @override
-  Future<AppResult<UnifiedProfile>> getMyProfile() async {
-    return _guardProfile(() async {
+  Future<AppResult<ProfileSnapshot>> getMyProfile() async {
+    try {
       final cached = await _local.readProfile();
       if (cached != null && !await _networkInfo.isConnected) {
-        return cached;
+        return AppSuccess(
+          ProfileSnapshot(
+            profile: cached,
+            freshness: ProfileDataFreshness.cached,
+            partialFailureKey: 'profile.freshness.cached',
+          ),
+        );
       }
       final profile = await _remote.fetchProfile();
       await _local.writeProfile(profile);
-      return profile;
-    }, allowCachedFallback: true);
+      return AppSuccess(
+        ProfileSnapshot(
+          profile: profile,
+          freshness: ProfileDataFreshness.fresh,
+        ),
+      );
+    } catch (_) {
+      final cached = await _local.readProfile();
+      if (cached != null) {
+        return AppSuccess(
+          ProfileSnapshot(
+            profile: cached,
+            freshness: ProfileDataFreshness.partial,
+            partialFailureKey: 'profile.freshness.partial',
+          ),
+        );
+      }
+      return const AppFailureResult(
+        AppFailure(
+          kind: FailureKind.unknown,
+          messageKey: 'profile.errors.load',
+        ),
+      );
+    }
   }
 
   @override
-  Future<AppResult<UnifiedProfile>> refreshMyProfile() async {
-    return _guardProfile(() async {
+  Future<AppResult<ProfileSnapshot>> refreshMyProfile() async {
+    try {
+      await retryPendingPreferenceSync();
       final profile = await _remote.fetchProfile();
       await _local.writeProfile(profile);
-      return profile;
-    }, allowCachedFallback: true);
+      return AppSuccess(
+        ProfileSnapshot(
+          profile: profile,
+          freshness: ProfileDataFreshness.fresh,
+        ),
+      );
+    } catch (_) {
+      final cached = await _local.readProfile();
+      if (cached != null) {
+        return AppSuccess(
+          ProfileSnapshot(
+            profile: cached,
+            freshness: ProfileDataFreshness.partial,
+            partialFailureKey: 'profile.freshness.partial',
+          ),
+        );
+      }
+      return const AppFailureResult(
+        AppFailure(
+          kind: FailureKind.unknown,
+          messageKey: 'profile.errors.load',
+        ),
+      );
+    }
   }
 
   @override

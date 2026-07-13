@@ -77,6 +77,7 @@ final class InitialBinding extends Bindings {
               Get.find<RefreshCurrentDeviceActivity>(),
           observeCurrentDeviceRevocation:
               Get.find<ObserveCurrentDeviceRevocation>(),
+          retryPendingPreferenceSync: Get.find<RetryPendingPreferenceSync>(),
         ),
         permanent: true,
       );

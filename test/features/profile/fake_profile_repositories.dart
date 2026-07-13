@@ -20,12 +20,17 @@ final class FakeProfileRepository implements ProfileRepository {
     preferredLocale: 'en',
   );
   AppFailure? nextFailure;
+  AppFailure? nextUpdateFailure;
+  AppFailure? nextPreferenceFailure;
+  ProfileDataFreshness nextFreshness = ProfileDataFreshness.fresh;
+  int preferenceWrites = 0;
 
   @override
-  Future<AppResult<UnifiedProfile>> getMyProfile() async => _result();
+  Future<AppResult<ProfileSnapshot>> getMyProfile() async => _snapshotResult();
 
   @override
-  Future<AppResult<UnifiedProfile>> refreshMyProfile() async => _result();
+  Future<AppResult<ProfileSnapshot>> refreshMyProfile() async =>
+      _snapshotResult();
 
   @override
   Future<AppResult<void>> retryPendingPreferenceSync() async {
@@ -42,6 +47,10 @@ final class FakeProfileRepository implements ProfileRepository {
   Future<AppResult<UnifiedProfile>> updateMyProfile(
     ProfileUpdateInput input,
   ) async {
+    final failure = nextUpdateFailure;
+    if (failure != null) {
+      return AppFailureResult(failure);
+    }
     profile = _copy(
       fullName: input.fullName.trim(),
       bio: input.bio,
@@ -55,6 +64,11 @@ final class FakeProfileRepository implements ProfileRepository {
   Future<AppResult<UnifiedProfile>> updateProfilePreferences(
     ProfilePreferencesInput input,
   ) async {
+    preferenceWrites++;
+    final failure = nextPreferenceFailure;
+    if (failure != null) {
+      return AppFailureResult(failure);
+    }
     profile = _copy(
       settings: ProfileSettings(
         preferredContactChannel: input.preferredContactChannel,
@@ -79,12 +93,20 @@ final class FakeProfileRepository implements ProfileRepository {
     return AppSuccess(profile);
   }
 
-  Future<AppResult<UnifiedProfile>> _result() async {
+  Future<AppResult<ProfileSnapshot>> _snapshotResult() async {
     final failure = nextFailure;
     if (failure != null) {
       return AppFailureResult(failure);
     }
-    return AppSuccess(profile);
+    return AppSuccess(
+      ProfileSnapshot(
+        profile: profile,
+        freshness: nextFreshness,
+        partialFailureKey: nextFreshness == ProfileDataFreshness.fresh
+            ? null
+            : 'profile.freshness.${nextFreshness.name}',
+      ),
+    );
   }
 
   UnifiedProfile _copy({
@@ -210,6 +232,11 @@ final class FakeSavedPlacesRepository implements SavedPlacesRepository {
 }
 
 final class FakeDevicesRepository implements DevicesRepository {
+  final revocationController = StreamController<bool>.broadcast();
+  Completer<AppResult<UserDevice>>? registerGate;
+  int registerCalls = 0;
+  int revocationListenCalls = 0;
+  int heartbeatCalls = 0;
   final devices = <UserDevice>[
     UserDevice(
       id: 'device-1',
@@ -229,15 +256,24 @@ final class FakeDevicesRepository implements DevicesRepository {
   }
 
   @override
-  Stream<bool> observeCurrentDeviceRevocation() => const Stream.empty();
+  Stream<bool> observeCurrentDeviceRevocation() {
+    revocationListenCalls++;
+    return revocationController.stream;
+  }
 
   @override
   Future<AppResult<UserDevice>> registerCurrentDevice() async {
+    registerCalls++;
+    final gate = registerGate;
+    if (gate != null) {
+      return gate.future;
+    }
     return AppSuccess(devices.first);
   }
 
   @override
   Future<AppResult<void>> refreshCurrentDeviceActivity() async {
+    heartbeatCalls++;
     return const AppSuccess(null);
   }
 

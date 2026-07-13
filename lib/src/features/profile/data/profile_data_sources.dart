@@ -15,20 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 abstract final class ProfileCacheKeys {
   static const profile = 'profile.safe_snapshot';
   static const savedPlaces = 'profile.saved_places_snapshot';
-  static const currentInstallationId = 'profile.current_installation_id';
   static const pendingPreferenceSync = 'profile.pending_preference_sync';
-}
-
-final class ProfileSnapshot {
-  const ProfileSnapshot({
-    required this.profile,
-    required this.fromCache,
-    this.partialFailureKey,
-  });
-
-  final UnifiedProfile profile;
-  final bool fromCache;
-  final String? partialFailureKey;
 }
 
 final class ProfileLocalDataSource {
@@ -124,9 +111,7 @@ final class DeviceInstallationStore {
   final SecureKeyValueStorage _storage;
 
   Future<String> getOrCreateInstallationId() async {
-    final existing = await _storage.read(
-      ProfileCacheKeys.currentInstallationId,
-    );
+    final existing = await _storage.read(AppStorageKeys.currentInstallationId);
     if (existing != null && existing.isNotEmpty) {
       return existing;
     }
@@ -135,8 +120,12 @@ final class DeviceInstallationStore {
       List<int>.generate(32, (_) => random.nextInt(256)),
     );
     final id = base64UrlEncode(bytes);
-    await _storage.write(ProfileCacheKeys.currentInstallationId, id);
+    await _storage.write(AppStorageKeys.currentInstallationId, id);
     return id;
+  }
+
+  Future<void> rotateInstallationId() {
+    return _storage.delete(AppStorageKeys.currentInstallationId);
   }
 
   String hashInstallationId(String value) {

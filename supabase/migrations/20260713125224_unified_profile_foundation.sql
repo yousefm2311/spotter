@@ -133,9 +133,6 @@ security definer
 set search_path = public, auth
 as $$
 begin
-  if auth.uid() is null then
-    raise exception 'authentication required' using errcode = '28000';
-  end if;
   insert into public.user_private_data(user_id) values (new.id)
   on conflict (user_id) do nothing;
   insert into public.user_settings(user_id) values (new.id)
@@ -548,15 +545,30 @@ grant select on public.user_private_data to authenticated;
 grant select, insert, update on public.user_settings to authenticated;
 grant select on public.user_devices to authenticated;
 grant select, delete on public.saved_places to authenticated;
+revoke all on function public.ensure_profile_private_rows() from public;
+revoke all on function public.ensure_profile_private_rows() from anon;
+revoke all on function public.ensure_profile_private_rows() from authenticated;
+revoke all on function public.limit_saved_places() from public;
+revoke all on function public.limit_saved_places() from anon;
+revoke all on function public.limit_saved_places() from authenticated;
 revoke all on function public.set_default_saved_place(uuid) from public;
+revoke all on function public.set_default_saved_place(uuid) from anon;
 revoke all on function public.create_saved_place(text, text, text, text, text, text, boolean) from public;
+revoke all on function public.create_saved_place(text, text, text, text, text, text, boolean) from anon;
 revoke all on function public.update_saved_place(uuid, text, text, text, text, text, text, boolean) from public;
+revoke all on function public.update_saved_place(uuid, text, text, text, text, text, text, boolean) from anon;
 revoke all on function public.register_current_device(text, text, text, text, text) from public;
+revoke all on function public.register_current_device(text, text, text, text, text) from anon;
 revoke all on function public.rename_current_device(text, text) from public;
+revoke all on function public.rename_current_device(text, text) from anon;
 revoke all on function public.revoke_user_device(uuid) from public;
+revoke all on function public.revoke_user_device(uuid) from anon;
 revoke all on function public.revoke_other_devices(text) from public;
+revoke all on function public.revoke_other_devices(text) from anon;
 revoke all on function public.request_account_deletion() from public;
+revoke all on function public.request_account_deletion() from anon;
 revoke all on function public.cancel_account_deletion_request() from public;
+revoke all on function public.cancel_account_deletion_request() from anon;
 grant execute on function public.set_default_saved_place(uuid) to authenticated;
 grant execute on function public.create_saved_place(text, text, text, text, text, text, boolean) to authenticated;
 grant execute on function public.update_saved_place(uuid, text, text, text, text, text, text, boolean) to authenticated;

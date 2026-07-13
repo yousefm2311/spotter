@@ -7,13 +7,13 @@ import 'package:spotter/src/features/profile/domain/repositories/profile_reposit
 final class GetMyProfile {
   const GetMyProfile(this._repository);
   final ProfileRepository _repository;
-  Future<AppResult<UnifiedProfile>> call() => _repository.getMyProfile();
+  Future<AppResult<ProfileSnapshot>> call() => _repository.getMyProfile();
 }
 
 final class RefreshMyProfile {
   const RefreshMyProfile(this._repository);
   final ProfileRepository _repository;
-  Future<AppResult<UnifiedProfile>> call() => _repository.refreshMyProfile();
+  Future<AppResult<ProfileSnapshot>> call() => _repository.refreshMyProfile();
 }
 
 final class UpdateMyProfile {

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:spotter/src/core/localization/locale_controller.dart';
+import 'package:spotter/src/core/result/result.dart';
 import 'package:spotter/src/core/theme/theme_controller.dart';
+import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
 import 'package:spotter/src/features/profile/domain/entities/profile_entities.dart';
@@ -51,6 +55,25 @@ void main() {
     expect(controller.profile.value?.fullName, 'Test User');
   });
 
+  test('profile controller marks cached snapshots as partial', () async {
+    profileRepository.nextFreshness = ProfileDataFreshness.cached;
+    final controller = ProfileController(
+      getMyProfile: GetMyProfile(profileRepository),
+      refreshMyProfile: RefreshMyProfile(profileRepository),
+      authGateController: AuthGateController(
+        useCases: AuthUseCases(authRepository),
+        configurationValid: true,
+      ),
+      authUseCases: AuthUseCases(authRepository),
+    );
+
+    await controller.load();
+
+    expect(controller.state.value, ProfileLoadState.partial);
+    expect(controller.freshness.value, ProfileDataFreshness.cached);
+    expect(controller.errorKey.value, 'profile.freshness.cached');
+  });
+
   test('edit controller persists safe profile and preferences', () async {
     final storage = FakeLocalStorage();
     final controller = EditProfileController(
@@ -80,6 +103,67 @@ void main() {
     expect(await storage.readString('settings.locale'), 'ar_EG');
     expect(await storage.readString('settings.theme_mode'), 'dark');
   });
+
+  test(
+    'edit save still queues preferences when profile text update fails',
+    () async {
+      final storage = FakeLocalStorage();
+      profileRepository.nextUpdateFailure = const AppFailure(
+        kind: FailureKind.network,
+        messageKey: 'error.offline',
+      );
+      final controller = EditProfileController(
+        getMyProfile: GetMyProfile(profileRepository),
+        updateMyProfile: UpdateMyProfile(profileRepository),
+        updateProfilePreferences: UpdateProfilePreferences(profileRepository),
+        uploadProfileAvatar: UploadProfileAvatar(profileRepository),
+        removeProfileAvatar: RemoveProfileAvatar(profileRepository),
+        themeController: ThemeController(storage, ThemeMode.system),
+        localeController: LocaleController(storage, const Locale('en', 'US')),
+      );
+      await controller.load();
+
+      controller.fullName.value = 'Offline User';
+      controller.localeCode.value = 'ar';
+      controller.themeMode.value = ThemeMode.dark;
+      await controller.save();
+
+      expect(await storage.readString('settings.locale'), 'ar_EG');
+      expect(await storage.readString('settings.theme_mode'), 'dark');
+      expect(profileRepository.preferenceWrites, 1);
+      expect(controller.state.value, ProfileLoadState.partial);
+      expect(controller.errorKey.value, 'error.offline');
+    },
+  );
+
+  test(
+    'edit save reports partial when preferences fail after profile success',
+    () async {
+      final storage = FakeLocalStorage();
+      profileRepository.nextPreferenceFailure = const AppFailure(
+        kind: FailureKind.network,
+        messageKey: 'profile.errors.partialSync',
+      );
+      final controller = EditProfileController(
+        getMyProfile: GetMyProfile(profileRepository),
+        updateMyProfile: UpdateMyProfile(profileRepository),
+        updateProfilePreferences: UpdateProfilePreferences(profileRepository),
+        uploadProfileAvatar: UploadProfileAvatar(profileRepository),
+        removeProfileAvatar: RemoveProfileAvatar(profileRepository),
+        themeController: ThemeController(storage, ThemeMode.system),
+        localeController: LocaleController(storage, const Locale('en', 'US')),
+      );
+      await controller.load();
+
+      controller.fullName.value = 'Updated User';
+      controller.themeMode.value = ThemeMode.dark;
+      await controller.save();
+
+      expect(profileRepository.profile.fullName, 'Updated User');
+      expect(controller.state.value, ProfileLoadState.partial);
+      expect(controller.errorKey.value, 'profile.errors.partialSync');
+    },
+  );
 
   test(
     'saved places controller creates and defaults places atomically',
@@ -147,4 +231,80 @@ void main() {
       AccountDeletionStatus.cancelled,
     );
   });
+
+  test('device security ignores late registration after sign out', () async {
+    final authGate = AuthGateController(
+      useCases: AuthUseCases(authRepository),
+      configurationValid: true,
+    );
+    authGate.applySessionState(
+      const AuthSessionState(status: AuthGateStatus.authenticatedVerified),
+    );
+    devicesRepository.registerGate = Completer();
+    final controller = DeviceSecurityController(
+      authGateController: authGate,
+      authUseCases: AuthUseCases(authRepository),
+      registerCurrentDevice: RegisterCurrentDevice(devicesRepository),
+      refreshCurrentDeviceActivity: RefreshCurrentDeviceActivity(
+        devicesRepository,
+      ),
+      observeCurrentDeviceRevocation: ObserveCurrentDeviceRevocation(
+        devicesRepository,
+      ),
+      retryPendingPreferenceSync: RetryPendingPreferenceSync(profileRepository),
+    );
+
+    controller.onInit();
+    authGate.applySessionState(
+      const AuthSessionState(status: AuthGateStatus.unauthenticated),
+    );
+    devicesRepository.registerGate!.complete(
+      AppSuccess(devicesRepository.devices.first),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(devicesRepository.revocationListenCalls, 0);
+    expect(devicesRepository.heartbeatCalls, 0);
+    controller.onClose();
+  });
+
+  test(
+    'device security handles duplicate revocation and stream errors once',
+    () async {
+      final authGate = AuthGateController(
+        useCases: AuthUseCases(authRepository),
+        configurationValid: true,
+      );
+      authGate.applySessionState(
+        const AuthSessionState(status: AuthGateStatus.authenticatedVerified),
+      );
+      final controller = DeviceSecurityController(
+        authGateController: authGate,
+        authUseCases: AuthUseCases(authRepository),
+        registerCurrentDevice: RegisterCurrentDevice(devicesRepository),
+        refreshCurrentDeviceActivity: RefreshCurrentDeviceActivity(
+          devicesRepository,
+        ),
+        observeCurrentDeviceRevocation: ObserveCurrentDeviceRevocation(
+          devicesRepository,
+        ),
+        retryPendingPreferenceSync: RetryPendingPreferenceSync(
+          profileRepository,
+        ),
+      );
+
+      controller.onInit();
+      await Future<void>.delayed(Duration.zero);
+      devicesRepository.revocationController.addError(StateError('stream'));
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.errorKeyForTests.value, 'devices.errors.load');
+
+      devicesRepository.revocationController.add(true);
+      devicesRepository.revocationController.add(true);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(authGate.status.value, AuthGateStatus.unauthenticated);
+      controller.onClose();
+    },
+  );
 }

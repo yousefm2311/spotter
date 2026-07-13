@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:spotter/src/core/config/app_durations.dart';
 import 'package:spotter/src/core/localization/locale_controller.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
+import 'package:spotter/src/core/result/result.dart';
 import 'package:spotter/src/core/theme/theme_controller.dart';
 import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
@@ -35,6 +36,7 @@ final class ProfileController extends GetxController {
 
   final state = ProfileLoadState.loading.obs;
   final profile = Rxn<UnifiedProfile>();
+  final freshness = ProfileDataFreshness.fresh.obs;
   final errorKey = RxnString();
 
   @override
@@ -48,9 +50,13 @@ final class ProfileController extends GetxController {
     errorKey.value = null;
     final result = await _getMyProfile();
     result.when(
-      success: (value) {
-        profile.value = value;
-        state.value = ProfileLoadState.ready;
+      success: (snapshot) {
+        profile.value = snapshot.profile;
+        freshness.value = snapshot.freshness;
+        errorKey.value = snapshot.partialFailureKey;
+        state.value = snapshot.freshness == ProfileDataFreshness.fresh
+            ? ProfileLoadState.ready
+            : ProfileLoadState.partial;
       },
       failure: (failure) {
         errorKey.value = failure.messageKey;
@@ -64,9 +70,13 @@ final class ProfileController extends GetxController {
   Future<void> refreshProfile() async {
     final result = await _refreshMyProfile();
     result.when(
-      success: (value) {
-        profile.value = value;
-        state.value = ProfileLoadState.ready;
+      success: (snapshot) {
+        profile.value = snapshot.profile;
+        freshness.value = snapshot.freshness;
+        errorKey.value = snapshot.partialFailureKey;
+        state.value = snapshot.freshness == ProfileDataFreshness.fresh
+            ? ProfileLoadState.ready
+            : ProfileLoadState.partial;
       },
       failure: (failure) {
         errorKey.value = failure.messageKey;
@@ -93,22 +103,27 @@ final class DeviceSecurityController extends GetxController {
     required RegisterCurrentDevice registerCurrentDevice,
     required RefreshCurrentDeviceActivity refreshCurrentDeviceActivity,
     required ObserveCurrentDeviceRevocation observeCurrentDeviceRevocation,
+    required RetryPendingPreferenceSync retryPendingPreferenceSync,
   }) : _authGateController = authGateController,
        _authUseCases = authUseCases,
        _registerCurrentDevice = registerCurrentDevice,
        _refreshCurrentDeviceActivity = refreshCurrentDeviceActivity,
-       _observeCurrentDeviceRevocation = observeCurrentDeviceRevocation;
+       _observeCurrentDeviceRevocation = observeCurrentDeviceRevocation,
+       _retryPendingPreferenceSync = retryPendingPreferenceSync;
 
   final AuthGateController _authGateController;
   final AuthUseCases _authUseCases;
   final RegisterCurrentDevice _registerCurrentDevice;
   final RefreshCurrentDeviceActivity _refreshCurrentDeviceActivity;
   final ObserveCurrentDeviceRevocation _observeCurrentDeviceRevocation;
+  final RetryPendingPreferenceSync _retryPendingPreferenceSync;
   StreamSubscription<bool>? _revocationSubscription;
   Timer? _heartbeatTimer;
   Worker? _authWorker;
   bool _revocationHandled = false;
   bool _starting = false;
+  bool _disposed = false;
+  int _generation = 0;
 
   @override
   void onInit() {
@@ -124,66 +139,108 @@ final class DeviceSecurityController extends GetxController {
     if (status == AuthGateStatus.authenticatedVerified) {
       unawaited(_start());
     } else {
-      _stop();
+      _stop(invalidate: true);
     }
   }
 
   Future<void> _start() async {
-    if (_starting || _revocationSubscription != null) {
+    if (_disposed || _starting || _revocationSubscription != null) {
       return;
     }
+    final attempt = ++_generation;
     _starting = true;
     _revocationHandled = false;
+    await _retryPendingPreferenceSync();
+    if (!_isCurrentAttempt(attempt)) {
+      return;
+    }
     final registration = await _registerCurrentDevice();
+    if (!_isCurrentAttempt(attempt)) {
+      return;
+    }
     _starting = false;
     registration.when(
       success: (_) {
-        _revocationSubscription = _observeCurrentDeviceRevocation().listen((
-          revoked,
+        if (!_isCurrentAttempt(attempt)) {
+          return;
+        }
+        _revocationSubscription = _observeCurrentDeviceRevocation().listen(
+          (revoked) {
+            if (revoked && _isCurrentAttempt(attempt)) {
+              unawaited(_handleRevocation(attempt));
+            }
+          },
+          onError: (_) {
+            if (_isCurrentAttempt(attempt)) {
+              errorKeyForTests.value = 'devices.errors.load';
+            }
+          },
+        );
+        _heartbeatTimer = Timer.periodic(AppDurations.deviceHeartbeatInterval, (
+          _,
         ) {
-          if (revoked) {
-            unawaited(_handleRevocation());
+          if (_isCurrentAttempt(attempt)) {
+            unawaited(_refreshCurrentDeviceActivity());
           }
         });
-        _heartbeatTimer = Timer.periodic(
-          AppDurations.deviceHeartbeatInterval,
-          (_) => unawaited(_refreshCurrentDeviceActivity()),
-        );
       },
       failure: (failure) {
-        if (failure.messageKey == 'devices.revokedMessage') {
-          unawaited(_handleRevocation());
+        if (_isCurrentAttempt(attempt) &&
+            failure.messageKey == 'devices.revokedMessage') {
+          unawaited(_handleRevocation(attempt));
         }
       },
     );
   }
 
-  Future<void> _handleRevocation() async {
-    if (_revocationHandled) {
+  final errorKeyForTests = RxnString();
+
+  bool _isCurrentAttempt(int attempt) {
+    return !_disposed &&
+        !_revocationHandled &&
+        _generation == attempt &&
+        _authGateController.status.value ==
+            AuthGateStatus.authenticatedVerified;
+  }
+
+  Future<void> _handleRevocation(int attempt) async {
+    if (!_isCurrentAttempt(attempt)) {
       return;
     }
     _revocationHandled = true;
-    _stop();
+    _stop(invalidate: true);
     await _authUseCases.signOut();
+    if (_disposed) {
+      return;
+    }
     _authGateController.applySessionState(
       const AuthSessionState(status: AuthGateStatus.unauthenticated),
     );
-    Get.snackbar('security.title'.tr, 'devices.revokedMessage'.tr);
+    if (Get.overlayContext != null) {
+      Get.snackbar('security.title'.tr, 'devices.revokedMessage'.tr);
+    }
     Get.offAllNamed(AppRoutes.login);
   }
 
-  void _stop() {
+  void _stop({required bool invalidate}) {
+    if (invalidate) {
+      _generation++;
+    }
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
-    _revocationSubscription?.cancel();
+    final subscription = _revocationSubscription;
     _revocationSubscription = null;
+    if (subscription != null) {
+      unawaited(subscription.cancel().catchError((_) {}));
+    }
     _starting = false;
   }
 
   @override
   void onClose() {
+    _disposed = true;
     _authWorker?.dispose();
-    _stop();
+    _stop(invalidate: true);
     super.onClose();
   }
 }
@@ -240,7 +297,8 @@ final class EditProfileController extends GetxController {
     state.value = ProfileLoadState.loading;
     final result = await _getMyProfile();
     result.when(
-      success: (value) {
+      success: (snapshot) {
+        final value = snapshot.profile;
         profile.value = value;
         fullName.value = value.fullName;
         bio.value = value.bio ?? '';
@@ -250,7 +308,10 @@ final class EditProfileController extends GetxController {
         productUpdates.value = value.settings.productUpdatesEnabled;
         marketing.value = value.settings.marketingEnabled;
         isDirty.value = false;
-        state.value = ProfileLoadState.ready;
+        errorKey.value = snapshot.partialFailureKey;
+        state.value = snapshot.freshness == ProfileDataFreshness.fresh
+            ? ProfileLoadState.ready
+            : ProfileLoadState.partial;
       },
       failure: (failure) {
         errorKey.value = failure.messageKey;
@@ -275,37 +336,49 @@ final class EditProfileController extends GetxController {
     final updateResult = await _updateMyProfile(
       ProfileUpdateInput(fullName: fullName.value, bio: bio.value),
     );
-    await updateResult.when(
-      success: (updated) async {
-        final preferencesResult = await _updateProfilePreferences(
-          ProfilePreferencesInput(
-            preferredContactChannel: preferredContact.value,
-            productUpdatesEnabled: productUpdates.value,
-            marketingEnabled: marketing.value,
-            reduceMotion: false,
-            preferredLocale: localeCode.value,
-            themeMode: themeMode.value,
-          ),
-        );
-        preferencesResult.when(
-          success: (value) {
-            profile.value = value;
-            isDirty.value = false;
-            successKey.value = 'profile.edit.saved';
-            state.value = ProfileLoadState.ready;
-          },
-          failure: (failure) {
-            profile.value = updated;
-            errorKey.value = 'profile.errors.partialSync';
-            state.value = ProfileLoadState.partial;
-          },
-        );
-      },
-      failure: (failure) async {
-        errorKey.value = failure.messageKey;
-        state.value = ProfileLoadState.ready;
-      },
+    UnifiedProfile? updatedProfile;
+    AppFailure? profileFailure;
+    updateResult.when(
+      success: (updated) => updatedProfile = updated,
+      failure: (failure) => profileFailure = failure,
     );
+
+    final preferencesResult = await _updateProfilePreferences(
+      ProfilePreferencesInput(
+        preferredContactChannel: preferredContact.value,
+        productUpdatesEnabled: productUpdates.value,
+        marketingEnabled: marketing.value,
+        reduceMotion: false,
+        preferredLocale: localeCode.value,
+        themeMode: themeMode.value,
+      ),
+    );
+    AppFailure? preferenceFailure;
+    preferencesResult.when(
+      success: (value) => profile.value = value,
+      failure: (failure) => preferenceFailure = failure,
+    );
+
+    if (updatedProfile != null && preferenceFailure != null) {
+      profile.value = updatedProfile;
+    }
+
+    if (profileFailure == null && preferenceFailure == null) {
+      isDirty.value = false;
+      successKey.value = 'profile.edit.saved';
+      state.value = ProfileLoadState.ready;
+      return;
+    }
+
+    errorKey.value = switch ((profileFailure, preferenceFailure)) {
+      (final failure?, null) => failure.messageKey,
+      (null, final failure?) =>
+        failure.messageKey == 'error.offline'
+            ? 'profile.errors.partialSync'
+            : failure.messageKey,
+      _ => 'profile.errors.partialSync',
+    };
+    state.value = ProfileLoadState.partial;
   }
 
   Future<void> pickAvatar(ImageSource source) async {
@@ -565,7 +638,12 @@ final class SecurityController extends GetxController {
   Future<void> load() async {
     final profileResult = await _getMyProfile();
     profileResult.when(
-      success: (value) => profile.value = value,
+      success: (snapshot) {
+        profile.value = snapshot.profile;
+        if (!snapshot.isFresh) {
+          errorKey.value = snapshot.partialFailureKey;
+        }
+      },
       failure: (failure) => errorKey.value = failure.messageKey,
     );
     final deletionResult = await _getAccountDeletionState();
