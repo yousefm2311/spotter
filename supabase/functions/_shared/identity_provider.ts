@@ -30,23 +30,23 @@ export class UnavailableIdentityProviderAdapter
     return "unavailable";
   }
 
-  async startCase(): Promise<{ ok: boolean }> {
-    return { ok: false };
+  startCase(): Promise<{ ok: boolean }> {
+    return Promise.resolve({ ok: false });
   }
 
-  async requestOcr(): Promise<NormalizedProviderOutcome> {
-    return "provider_error";
+  requestOcr(): Promise<NormalizedProviderOutcome> {
+    return Promise.resolve("provider_error");
   }
 
-  async startLiveness(): Promise<NormalizedProviderOutcome> {
-    return "provider_error";
+  startLiveness(): Promise<NormalizedProviderOutcome> {
+    return Promise.resolve("provider_error");
   }
 
-  async requestFaceMatch(): Promise<NormalizedProviderOutcome> {
-    return "provider_error";
+  requestFaceMatch(): Promise<NormalizedProviderOutcome> {
+    return Promise.resolve("provider_error");
   }
 
-  async verifyWebhookSignature(
+  verifyWebhookSignature(
     input: WebhookSignatureInput,
   ): Promise<boolean> {
     return verifyWebhookHmac(input);

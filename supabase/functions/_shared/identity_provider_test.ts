@@ -2,7 +2,10 @@ import {
   createIdentityProviderAdapter,
   verifyWebhookHmac,
 } from "./identity_provider.ts";
-import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import {
+  assert,
+  assertEquals,
+} from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 Deno.test("production provider is unavailable without approved configuration", () => {
   Deno.env.delete("IDENTITY_PROVIDER_KEY");
@@ -49,7 +52,11 @@ async function sign(value: string, secret: string): Promise<string> {
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(value),
+  );
   return [...new Uint8Array(signature)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");

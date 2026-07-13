@@ -44,7 +44,10 @@ Deno.serve(async (request) => {
   if (userError || !userResult.user) {
     return json({ error: "unauthorized" }, 401);
   }
-  const storagePath = `${userResult.user.id}/${body.verificationId}/${body.side}-${body.sha256Hash!.toLowerCase()}.jpg`;
+  const storagePath =
+    `${userResult.user.id}/${body.verificationId}/${body.side}-${
+      body.sha256Hash!.toLowerCase()
+    }.jpg`;
   const upload = await client.storage
     .from("identity-documents")
     .upload(storagePath, decodeBase64(body.contentBase64!), {
@@ -86,7 +89,9 @@ function validate(body: UploadBody): string | null {
   if (body.side !== "front" && body.side !== "back") {
     return "invalid_side";
   }
-  if (!["image/jpeg", "image/png", "image/webp"].includes(body.mimeType ?? "")) {
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(body.mimeType ?? "")
+  ) {
     return "invalid_mime_type";
   }
   if (typeof body.byteSize !== "number" || body.byteSize <= 0) {
