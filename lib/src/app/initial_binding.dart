@@ -5,12 +5,14 @@ import 'package:spotter/src/core/config/app_bootstrap.dart';
 import 'package:spotter/src/core/config/app_config.dart';
 import 'package:spotter/src/core/localization/locale_controller.dart';
 import 'package:spotter/src/core/network/network_status_controller.dart';
+import 'package:spotter/src/core/network/network_info.dart';
 import 'package:spotter/src/core/routing/deep_link_controller.dart';
 import 'package:spotter/src/core/storage/app_storage.dart';
 import 'package:spotter/src/core/theme/theme_controller.dart';
 import 'package:spotter/src/features/auth/domain/auth_repository.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 final class InitialBinding extends Bindings {
   InitialBinding(this._bootstrap);
@@ -23,6 +25,10 @@ final class InitialBinding extends Bindings {
     Get.put<List<String>>(_bootstrap.configurationErrors, permanent: true);
     Get.put<AppLocalStorage>(_bootstrap.localStorage, permanent: true);
     Get.put<SecureKeyValueStorage>(_bootstrap.secureStorage, permanent: true);
+    Get.put<NetworkInfo>(_bootstrap.networkInfo, permanent: true);
+    if (_bootstrap.supabaseClient != null) {
+      Get.put<SupabaseClient>(_bootstrap.supabaseClient!, permanent: true);
+    }
     Get.put<AuthRepository>(_bootstrap.authRepository, permanent: true);
     Get.put<AuthUseCases>(
       AuthUseCases(Get.find<AuthRepository>()),
