@@ -1,17 +1,55 @@
-# spotter
+# Spotter
 
-A new Flutter project.
+Spotter is a Flutter application foundation for a unified account marketplace
+where the same user account can request services and perform services after
+the required identity verification.
 
-## Getting Started
+## Current Scope
 
-This project is a starting point for a Flutter application.
+Implemented scope stops at:
 
-A few resources to get you started if this is your first Flutter project:
+- Phase 0: project foundation
+- Phase 1: authentication foundation
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Onboarding, KYC, home, missions, wallet, notifications, and availability are
+not implemented in this phase.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Requirements
+
+- Flutter 3.41.9 or newer stable
+- Dart 3.11.5 or newer
+- Supabase project for runtime authentication
+
+## Runtime Configuration
+
+Copy `.env.example` values into your deployment configuration. The app reads
+configuration through Dart defines:
+
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://your-project-ref.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=your-public-anon-key \
+  --dart-define=DEEP_LINK_SCHEME=spotter
+```
+
+The app shows a configuration error screen when required values are missing.
+Do not commit production secrets or private service keys.
+
+## Supabase
+
+Apply migrations from `supabase/migrations` to create the unified `profiles`
+table, profile creation trigger, updated-at trigger, and RLS policies.
+
+The `profiles` table intentionally has no account type, role, requester flag,
+or worker flag. `execution_eligibility_status` tracks eligibility to perform
+missions and is not a user type.
+
+## Validation
+
+Run:
+
+```bash
+dart format --set-exit-if-changed .
+flutter analyze
+flutter test
+```
