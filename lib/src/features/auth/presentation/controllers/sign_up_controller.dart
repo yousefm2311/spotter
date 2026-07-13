@@ -4,6 +4,7 @@ import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/domain/auth_validators.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_form_controller.dart';
+import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
 
 final class SignUpController extends AuthFormController {
   SignUpController(this._useCases);
@@ -42,7 +43,10 @@ final class SignUpController extends AuthFormController {
     );
     isLoading.value = false;
     result.when(
-      success: (_) => Get.offAllNamed(AppRoutes.verifyEmail),
+      success: (state) {
+        Get.find<AuthGateController>().applySessionState(state);
+        Get.offAllNamed(AppRoutes.verifyEmail);
+      },
       failure: (failure) => bannerKey.value = failure.messageKey,
     );
   }

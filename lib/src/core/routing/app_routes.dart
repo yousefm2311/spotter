@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:spotter/src/core/routing/auth_middleware.dart';
+import 'package:spotter/src/core/routing/password_recovery_middleware.dart';
 import 'package:spotter/src/features/auth/presentation/bindings/auth_bindings.dart';
 import 'package:spotter/src/features/auth/presentation/pages/auth_pages.dart';
 
@@ -52,6 +53,7 @@ abstract final class AppRoutes {
         name: resetPassword,
         page: ResetPasswordPage.new,
         binding: ResetPasswordBinding(),
+        middlewares: [PasswordRecoveryMiddleware()],
       ),
       GetPage(
         name: authComplete,

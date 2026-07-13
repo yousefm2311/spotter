@@ -44,7 +44,7 @@ void main() {
 
   testWidgets('Arabic locale renders RTL labels', (tester) async {
     await tester.pumpWidget(
-      _TestGetApp(repository: repository, locale: const Locale('ar')),
+      _TestGetApp(repository: repository, locale: const Locale('ar', 'EG')),
     );
     await tester.pumpAndSettle();
 
@@ -54,6 +54,21 @@ void main() {
       TextDirection.rtl,
     );
   });
+
+  testWidgets(
+    'direct reset password route is rejected without recovery state',
+    (tester) async {
+      await tester.pumpWidget(
+        _TestGetApp(
+          repository: repository,
+          initialRoute: AppRoutes.resetPassword,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sign in'), findsWidgets);
+    },
+  );
 
   testWidgets('dark theme is available through GetMaterialApp', (tester) async {
     await tester.pumpWidget(
@@ -88,13 +103,15 @@ void main() {
 final class _TestGetApp extends StatelessWidget {
   const _TestGetApp({
     required this.repository,
-    this.locale = const Locale('en'),
+    this.locale = const Locale('en', 'US'),
     this.themeMode = ThemeMode.system,
+    this.initialRoute = AppRoutes.login,
   });
 
   final FakeAuthRepository repository;
   final Locale locale;
   final ThemeMode themeMode;
+  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -111,11 +128,11 @@ final class _TestGetApp extends StatelessWidget {
           permanent: true,
         );
       }),
-      initialRoute: AppRoutes.login,
+      initialRoute: initialRoute,
       getPages: AppRoutes.pages(),
       translations: AppTranslations(),
       locale: locale,
-      fallbackLocale: const Locale('en'),
+      fallbackLocale: const Locale('en', 'US'),
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,

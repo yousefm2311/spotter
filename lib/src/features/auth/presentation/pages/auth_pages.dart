@@ -196,7 +196,7 @@ final class VerifyEmailPage extends GetView<VerifyEmailController> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Obx(() => Text(controller.currentUser?.email ?? '')),
+          Obx(() => Text(controller.verificationEmail ?? '')),
           const SizedBox(height: 16),
           Obx(
             () => _SubmitButton(

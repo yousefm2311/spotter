@@ -7,14 +7,21 @@ abstract interface class AuthRemoteDataSource {
     required String email,
     required String password,
     required String fullName,
+    required String emailRedirectTo,
   });
   Future<AuthResponse> signInWithPassword({
     required String email,
     required String password,
   });
-  Future<void> resendVerificationEmail(String email);
+  Future<void> resendVerificationEmail({
+    required String email,
+    required String emailRedirectTo,
+  });
   Future<void> refreshSession();
-  Future<void> sendPasswordReset(String email);
+  Future<void> sendPasswordReset({
+    required String email,
+    required String redirectTo,
+  });
   Future<void> updatePassword(String newPassword);
   Future<void> signOut();
   Future<Map<String, dynamic>?> loadProfile(String userId);
@@ -36,11 +43,13 @@ final class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
     required String email,
     required String password,
     required String fullName,
+    required String emailRedirectTo,
   }) {
     return _client.auth.signUp(
       email: email.trim(),
       password: password,
       data: {'full_name': fullName.trim()},
+      emailRedirectTo: emailRedirectTo,
     );
   }
 
@@ -56,8 +65,15 @@ final class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> resendVerificationEmail(String email) {
-    return _client.auth.resend(type: OtpType.signup, email: email.trim());
+  Future<void> resendVerificationEmail({
+    required String email,
+    required String emailRedirectTo,
+  }) {
+    return _client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
+      emailRedirectTo: emailRedirectTo,
+    );
   }
 
   @override
@@ -66,8 +82,14 @@ final class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> sendPasswordReset(String email) {
-    return _client.auth.resetPasswordForEmail(email.trim());
+  Future<void> sendPasswordReset({
+    required String email,
+    required String redirectTo,
+  }) {
+    return _client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: redirectTo,
+    );
   }
 
   @override

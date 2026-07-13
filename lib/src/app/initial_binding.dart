@@ -1,9 +1,11 @@
+import 'package:app_links/app_links.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get/get.dart';
 import 'package:spotter/src/core/config/app_bootstrap.dart';
 import 'package:spotter/src/core/config/app_config.dart';
 import 'package:spotter/src/core/localization/locale_controller.dart';
 import 'package:spotter/src/core/network/network_status_controller.dart';
+import 'package:spotter/src/core/routing/deep_link_controller.dart';
 import 'package:spotter/src/core/storage/app_storage.dart';
 import 'package:spotter/src/core/theme/theme_controller.dart';
 import 'package:spotter/src/features/auth/domain/auth_repository.dart';
@@ -27,8 +29,15 @@ final class InitialBinding extends Bindings {
       permanent: true,
     );
     Get.put(NetworkStatusController(Connectivity()), permanent: true);
-    Get.put(ThemeController(Get.find<AppLocalStorage>()), permanent: true);
-    Get.put(LocaleController(Get.find<AppLocalStorage>()), permanent: true);
+    Get.put(DeepLinkController(AppLinks()), permanent: true);
+    Get.put(
+      ThemeController(Get.find<AppLocalStorage>(), _bootstrap.initialThemeMode),
+      permanent: true,
+    );
+    Get.put(
+      LocaleController(Get.find<AppLocalStorage>(), _bootstrap.initialLocale),
+      permanent: true,
+    );
     Get.put(
       AuthGateController(
         useCases: Get.find<AuthUseCases>(),

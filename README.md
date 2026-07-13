@@ -4,6 +4,9 @@ Spotter is a Flutter application foundation for a unified account marketplace
 where the same user account can request services and perform services after
 the required identity verification.
 
+Before implementing or changing any Feature, read
+`docs/spotter-master-specification.md` completely.
+
 ## Current Scope
 
 Implemented scope stops at:
@@ -39,11 +42,42 @@ configuration through Dart defines:
 flutter run \
   --dart-define=SUPABASE_URL=https://your-project-ref.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=your-public-anon-key \
-  --dart-define=DEEP_LINK_SCHEME=spotter
+  --dart-define=DEEP_LINK_SCHEME=spotter \
+  --dart-define=SPOTTER_EMAIL_VERIFICATION_REDIRECT_URL=spotter://auth/verify-email \
+  --dart-define=SPOTTER_PASSWORD_RECOVERY_REDIRECT_URL=spotter://auth/reset-password
 ```
 
 The app shows a configuration error screen when required values are missing.
 Do not commit production secrets or private service keys.
+
+## Deep Links
+
+Development uses a custom URL scheme:
+
+- Email verification: `spotter://auth/verify-email`
+- Password recovery: `spotter://auth/reset-password`
+
+Add both URLs to the Supabase Auth Redirect URLs allow list. Production can
+move to HTTPS Universal Links or App Links only after the final production
+domain, app signing, and hosted association files are configured.
+
+Recommended environment names:
+
+- Development: custom scheme values shown above
+- Staging: staging HTTPS URLs after domain setup
+- Production: production HTTPS URLs after domain and release signing setup
+
+## CI
+
+GitHub Actions runs Flutter quality checks on pull requests targeting `main`
+and pushes to feature/fix/refactor branches:
+
+```bash
+flutter pub get
+dart format --set-exit-if-changed .
+flutter analyze
+flutter test --coverage
+```
 
 ## Supabase
 

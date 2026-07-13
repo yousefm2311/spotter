@@ -3,26 +3,20 @@ import 'package:get/get.dart';
 import 'package:spotter/src/core/storage/app_storage.dart';
 
 final class LocaleController extends GetxController {
-  LocaleController(this._storage);
+  LocaleController(this._storage, Locale initialLocale)
+    : locale = initialLocale.obs;
 
-  static const _storageKey = 'settings.locale';
+  static const storageKey = 'settings.locale';
 
   final AppLocalStorage _storage;
-  final locale = const Locale('en').obs;
-
-  @override
-  Future<void> onInit() async {
-    super.onInit();
-    final savedLocale = await _storage.readString(_storageKey);
-    if (savedLocale == 'ar' || savedLocale == 'en') {
-      locale.value = Locale(savedLocale!);
-      Get.updateLocale(locale.value);
-    }
-  }
+  final Rx<Locale> locale;
 
   Future<void> changeLocale(Locale value) async {
     locale.value = value;
-    await _storage.writeString(_storageKey, value.languageCode);
+    await _storage.writeString(
+      storageKey,
+      '${value.languageCode}_${value.countryCode}',
+    );
     Get.updateLocale(value);
   }
 }

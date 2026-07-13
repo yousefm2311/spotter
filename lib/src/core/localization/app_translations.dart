@@ -6,7 +6,7 @@ final class AppTranslations extends Translations {
 }
 
 const _localizedValues = <String, Map<String, String>>{
-  'en': {
+  'en_US': {
     'app.title': 'Spotter',
     'auth.config.title': 'Configuration required',
     'auth.config.body':
@@ -54,7 +54,7 @@ const _localizedValues = <String, Map<String, String>>{
     'success.verificationSent': 'Verification email sent.',
     'success.passwordUpdated': 'Password updated.',
   },
-  'ar': {
+  'ar_EG': {
     'app.title': 'سبوتر',
     'auth.config.title': 'إعدادات مطلوبة',
     'auth.config.body':

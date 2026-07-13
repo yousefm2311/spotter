@@ -21,17 +21,17 @@ final class SpotterApp extends StatelessWidget {
       initialRoute: AppRoutes.authGate,
       getPages: AppRoutes.pages(),
       translations: AppTranslations(),
-      locale: const Locale('en'),
-      fallbackLocale: const Locale('en'),
+      locale: bootstrap.initialLocale,
+      fallbackLocale: const Locale('en', 'US'),
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: bootstrap.initialThemeMode,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      supportedLocales: const [Locale('en'), Locale('ar')],
+      supportedLocales: const [Locale('en', 'US'), Locale('ar', 'EG')],
     );
   }
 }

@@ -11,6 +11,10 @@ final class FakeAuthRepository implements AuthRepository {
   );
   int signInCalls = 0;
   AppFailure? nextFailure;
+  bool signUpAwaitsVerification = true;
+  bool signInReturnsUnverified = false;
+  String? lastVerificationEmail;
+  String? lastPasswordResetEmail;
 
   @override
   Stream<AuthSessionState> authStateChanges() => _controller.stream;
@@ -27,14 +31,19 @@ final class FakeAuthRepository implements AuthRepository {
       nextFailure = null;
       return AppFailureResult(failure);
     }
-    state = AuthSessionState(
-      status: AuthGateStatus.authenticatedUnverified,
-      user: AuthUser(
-        id: 'user-1',
-        email: request.email,
-        isEmailVerified: false,
-      ),
-    );
+    state = signUpAwaitsVerification
+        ? AuthSessionState(
+            status: AuthGateStatus.registrationAwaitingVerification,
+            pendingVerificationEmail: request.email.trim().toLowerCase(),
+          )
+        : AuthSessionState(
+            status: AuthGateStatus.authenticatedVerified,
+            user: AuthUser(
+              id: 'user-1',
+              email: request.email,
+              isEmailVerified: true,
+            ),
+          );
     _controller.add(state);
     return AppSuccess(state);
   }
@@ -47,22 +56,42 @@ final class FakeAuthRepository implements AuthRepository {
       nextFailure = null;
       return AppFailureResult(failure);
     }
-    state = AuthSessionState(
-      status: AuthGateStatus.authenticatedVerified,
-      user: AuthUser(id: 'user-1', email: request.email, isEmailVerified: true),
-      profile: const UserProfile(
-        id: 'user-1',
-        fullName: 'Test User',
-        accountStatus: 'active',
-        executionEligibilityStatus: 'not_started',
-      ),
-    );
+    state = signInReturnsUnverified
+        ? AuthSessionState(
+            status: AuthGateStatus.authenticatedUnverified,
+            user: AuthUser(
+              id: 'user-1',
+              email: request.email.trim().toLowerCase(),
+              isEmailVerified: false,
+            ),
+            pendingVerificationEmail: request.email.trim().toLowerCase(),
+          )
+        : AuthSessionState(
+            status: AuthGateStatus.authenticatedVerified,
+            user: AuthUser(
+              id: 'user-1',
+              email: request.email,
+              isEmailVerified: true,
+            ),
+            profile: const UserProfile(
+              id: 'user-1',
+              fullName: 'Test User',
+              accountStatus: 'active',
+              executionEligibilityStatus: 'not_started',
+            ),
+          );
     _controller.add(state);
+    if (signInReturnsUnverified) {
+      _controller.add(
+        const AuthSessionState(status: AuthGateStatus.unauthenticated),
+      );
+    }
     return AppSuccess(state);
   }
 
   @override
   Future<AppResult<void>> resendVerificationEmail(String email) async {
+    lastVerificationEmail = email;
     return const AppSuccess(null);
   }
 
@@ -82,11 +111,13 @@ final class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AppResult<void>> sendPasswordReset(String email) async {
+    lastPasswordResetEmail = email;
     return const AppSuccess(null);
   }
 
   @override
   Future<AppResult<void>> resetPassword(String newPassword) async {
+    state = const AuthSessionState(status: AuthGateStatus.unauthenticated);
     return const AppSuccess(null);
   }
 
@@ -98,4 +129,16 @@ final class FakeAuthRepository implements AuthRepository {
   }
 
   Future<void> dispose() => _controller.close();
+
+  void emitPasswordRecovery({String email = 'user@example.com'}) {
+    state = AuthSessionState(
+      status: AuthGateStatus.passwordRecovery,
+      user: AuthUser(id: 'user-1', email: email, isEmailVerified: true),
+      passwordRecovery: PasswordRecoveryState(
+        status: PasswordRecoveryStatus.active,
+        email: email,
+      ),
+    );
+    _controller.add(state);
+  }
 }

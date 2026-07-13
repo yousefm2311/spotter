@@ -24,6 +24,10 @@ void main() {
     Get.testMode = true;
     repository = FakeAuthRepository();
     useCases = AuthUseCases(repository);
+    Get.put(
+      AuthGateController(useCases: useCases, configurationValid: true),
+      permanent: true,
+    );
   });
 
   tearDown(() async {
@@ -61,6 +65,22 @@ void main() {
     expect(repository.state.status, AuthGateStatus.authenticatedVerified);
   });
 
+  test(
+    'Unverified login keeps verification screen state after sign-out event',
+    () async {
+      repository.signInReturnsUnverified = true;
+      final gate = Get.find<AuthGateController>();
+      await gate.onInit();
+      final controller = LoginController(useCases);
+
+      await controller.signIn(email: 'User@Example.com', password: 'Secure123');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(gate.status.value, AuthGateStatus.authenticatedUnverified);
+      expect(gate.pendingVerificationEmail.value, 'user@example.com');
+    },
+  );
+
   test('Login failure exposes localized banner key', () async {
     repository.nextFailure = const AppFailure(
       kind: FailureKind.unauthorized,
@@ -92,7 +112,14 @@ void main() {
       confirmPassword: 'Secure123',
     );
 
-    expect(repository.state.status, AuthGateStatus.authenticatedUnverified);
+    expect(
+      Get.find<AuthGateController>().pendingVerificationEmail.value,
+      'user@example.com',
+    );
+    expect(
+      repository.state.status,
+      AuthGateStatus.registrationAwaitingVerification,
+    );
   });
 
   test(
@@ -137,15 +164,28 @@ void main() {
 
   test('Theme and locale controllers persist changes', () async {
     final storage = FakeLocalStorage();
-    final theme = ThemeController(storage);
-    final locale = LocaleController(storage);
+    final theme = ThemeController(storage, ThemeMode.system);
+    final locale = LocaleController(storage, const Locale('en', 'US'));
 
-    await theme.onInit();
     await theme.changeThemeMode(ThemeMode.dark);
-    await locale.onInit();
-    await locale.changeLocale(const Locale('ar'));
+    await locale.changeLocale(const Locale('ar', 'EG'));
 
     expect(await storage.readString('settings.theme_mode'), 'dark');
-    expect(await storage.readString('settings.locale'), 'ar');
+    expect(await storage.readString('settings.locale'), 'ar_EG');
+  });
+
+  test('Password recovery state allows successful reset cleanup', () async {
+    final gate = Get.find<AuthGateController>();
+    await gate.onInit();
+    repository.emitPasswordRecovery();
+    await Future<void>.delayed(Duration.zero);
+    final reset = ResetPasswordController(useCases);
+
+    await reset.resetPassword(
+      password: 'Secure123',
+      confirmPassword: 'Secure123',
+    );
+
+    expect(repository.state.status, AuthGateStatus.unauthenticated);
   });
 }

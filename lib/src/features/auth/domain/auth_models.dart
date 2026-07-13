@@ -1,10 +1,12 @@
 enum AuthGateStatus {
   initializing,
   unauthenticated,
+  registrationAwaitingVerification,
   authenticatedUnverified,
   authenticatedVerified,
   sessionExpired,
   configurationError,
+  passwordRecovery,
   offlineWithCachedSession,
 }
 
@@ -39,11 +41,28 @@ final class UserProfile {
 }
 
 final class AuthSessionState {
-  const AuthSessionState({required this.status, this.user, this.profile});
+  const AuthSessionState({
+    required this.status,
+    this.user,
+    this.profile,
+    this.pendingVerificationEmail,
+    this.passwordRecovery,
+  });
 
   final AuthGateStatus status;
   final AuthUser? user;
   final UserProfile? profile;
+  final String? pendingVerificationEmail;
+  final PasswordRecoveryState? passwordRecovery;
+}
+
+enum PasswordRecoveryStatus { none, active, expired, invalid, used }
+
+final class PasswordRecoveryState {
+  const PasswordRecoveryState({required this.status, this.email});
+
+  final PasswordRecoveryStatus status;
+  final String? email;
 }
 
 final class SignUpRequest {

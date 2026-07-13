@@ -13,6 +13,8 @@ final class VerifyEmailController extends AuthFormController {
   final lastVerificationEmailSentAt = Rxn<DateTime>();
 
   AuthUser? get currentUser => _gateController.currentUser.value;
+  String? get verificationEmail =>
+      currentUser?.email ?? _gateController.pendingVerificationEmail.value;
 
   bool get canResendVerification {
     final lastSent = lastVerificationEmailSentAt.value;
@@ -23,11 +25,11 @@ final class VerifyEmailController extends AuthFormController {
   }
 
   Future<void> resendVerification() async {
-    final user = currentUser;
-    if (user == null || !canResendVerification || isLoading.value) {
+    final email = verificationEmail;
+    if (email == null || !canResendVerification || isLoading.value) {
       return;
     }
-    await submitVoid(() => _useCases.resendVerificationEmail(user.email));
+    await submitVoid(() => _useCases.resendVerificationEmail(email));
     lastVerificationEmailSentAt.value = DateTime.now();
     setBanner('success.verificationSent');
   }
@@ -43,6 +45,7 @@ final class VerifyEmailController extends AuthFormController {
     result.when(
       success: (state) {
         if (state.status == AuthGateStatus.authenticatedVerified) {
+          _gateController.applySessionState(state);
           Get.offAllNamed(AppRoutes.authComplete);
         }
       },

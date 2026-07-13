@@ -4,6 +4,7 @@ import 'package:spotter/src/features/auth/domain/auth_models.dart';
 import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
 import 'package:spotter/src/features/auth/domain/auth_validators.dart';
 import 'package:spotter/src/features/auth/presentation/controllers/auth_form_controller.dart';
+import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
 
 final class LoginController extends AuthFormController {
   LoginController(this._useCases);
@@ -33,7 +34,10 @@ final class LoginController extends AuthFormController {
     isLoading.value = false;
     result.when(
       success: (state) {
-        final route = state.status == AuthGateStatus.authenticatedUnverified
+        Get.find<AuthGateController>().applySessionState(state);
+        final route =
+            state.status == AuthGateStatus.authenticatedUnverified ||
+                state.status == AuthGateStatus.registrationAwaitingVerification
             ? AppRoutes.verifyEmail
             : AppRoutes.authComplete;
         Get.offAllNamed(route);
