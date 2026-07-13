@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(46);
 
 create or replace function public.test_set_auth(test_user_id uuid)
 returns void
@@ -467,6 +467,8 @@ select throws_ok(
   null,
   'user B cannot delete user A avatar object path'
 );
+
+reset role;
 
 select results_eq(
   $$ select public from storage.buckets where id = 'profile-avatars' $$,
