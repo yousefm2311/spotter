@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:spotter/src/core/storage/app_storage.dart';
 
 final class FakeLocalStorage implements AppLocalStorage {
   final _values = <String, Object>{};
+  Completer<void>? readGate;
   bool throwOnRead = false;
   bool throwOnWrite = false;
+  int writeStringCalls = 0;
 
   void setString(String key, String value) {
     _values[key] = value;
@@ -11,6 +15,7 @@ final class FakeLocalStorage implements AppLocalStorage {
 
   @override
   Future<bool> readBool(String key) async {
+    await _waitForReadGate();
     if (throwOnRead) {
       throw StateError('read failed');
     }
@@ -27,6 +32,7 @@ final class FakeLocalStorage implements AppLocalStorage {
 
   @override
   Future<String?> readString(String key) async {
+    await _waitForReadGate();
     if (throwOnRead) {
       throw StateError('read failed');
     }
@@ -38,6 +44,7 @@ final class FakeLocalStorage implements AppLocalStorage {
     if (throwOnWrite) {
       throw StateError('write failed');
     }
+    writeStringCalls++;
     _values[key] = value;
   }
 
@@ -47,6 +54,13 @@ final class FakeLocalStorage implements AppLocalStorage {
       throw StateError('write failed');
     }
     _values.remove(key);
+  }
+
+  Future<void> _waitForReadGate() async {
+    final gate = readGate;
+    if (gate != null && !gate.isCompleted) {
+      await gate.future;
+    }
   }
 }
 

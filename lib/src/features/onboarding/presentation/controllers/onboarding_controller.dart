@@ -7,8 +7,10 @@ import 'package:spotter/src/features/onboarding/domain/usecases/get_onboarding_s
 
 enum OnboardingViewState {
   initial,
+  checkingStatus,
   ready,
   changingPage,
+  routingAway,
   saving,
   completed,
   storageError,
@@ -33,70 +35,118 @@ final class OnboardingController extends GetxController {
   final state = OnboardingViewState.initial.obs;
   final errorKey = RxnString();
   bool _completionInFlight = false;
+  bool _pageTransitionInFlight = false;
+  bool _routeInFlight = false;
 
   bool get isSaving => state.value == OnboardingViewState.saving;
-  bool get canGoBack => pageIndex.value > 0 && !isSaving;
+  bool get isChecking => state.value == OnboardingViewState.checkingStatus;
+  bool get isTransitioning =>
+      state.value == OnboardingViewState.changingPage ||
+      _pageTransitionInFlight;
+  bool get canGoBack => pageIndex.value > 0 && !isSaving && !isTransitioning;
+  bool get canUsePageActions =>
+      !isSaving &&
+      !isChecking &&
+      !isTransitioning &&
+      state.value != OnboardingViewState.routingAway;
 
   @override
   void onInit() {
     super.onInit();
-    state.value = OnboardingViewState.ready;
-    _guardCompletedDirectAccess();
+    checkStatus();
   }
 
-  Future<void> _guardCompletedDirectAccess() async {
+  Future<void> checkStatus() async {
+    if (_routeInFlight) {
+      return;
+    }
+    state.value = OnboardingViewState.checkingStatus;
+    errorKey.value = null;
     final result = await _getOnboardingStatus();
     result.when(
       success: (status) {
         if (status == OnboardingStatus.completed) {
-          _authGateController.routeForCurrentState();
+          _routeAway();
+        } else {
+          state.value = OnboardingViewState.ready;
         }
       },
-      failure: (_) {},
+      failure: (failure) {
+        state.value = OnboardingViewState.storageError;
+        errorKey.value = failure.messageKey == 'onboarding.errors.storage'
+            ? 'onboarding.errors.read'
+            : failure.messageKey;
+      },
     );
   }
 
   Future<void> next() async {
-    if (isSaving) {
+    if (!canUsePageActions) {
       return;
     }
     if (pageIndex.value >= pageCount - 1) {
       await complete();
       return;
     }
-    state.value = OnboardingViewState.changingPage;
-    await pageController.nextPage(
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-    );
-    state.value = OnboardingViewState.ready;
+    await _animatePage(() {
+      return pageController.nextPage(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   Future<void> previous() async {
     if (!canGoBack) {
       return;
     }
+    await _animatePage(() {
+      return pageController.previousPage(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  Future<void> _animatePage(Future<void> Function() animate) async {
+    if (_pageTransitionInFlight) {
+      return;
+    }
+    _pageTransitionInFlight = true;
     state.value = OnboardingViewState.changingPage;
-    await pageController.previousPage(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
-    );
-    state.value = OnboardingViewState.ready;
+    try {
+      await animate();
+    } finally {
+      _pageTransitionInFlight = false;
+      if (!isSaving && state.value == OnboardingViewState.changingPage) {
+        state.value = OnboardingViewState.ready;
+      }
+    }
   }
 
   void onPageChanged(int index) {
     pageIndex.value = index;
-    if (state.value == OnboardingViewState.changingPage) {
+    if (!_pageTransitionInFlight &&
+        state.value == OnboardingViewState.changingPage) {
       state.value = OnboardingViewState.ready;
     }
   }
 
   Future<void> skip() => complete();
 
-  Future<void> retry() => complete();
+  Future<void> retry() {
+    if (state.value == OnboardingViewState.storageError &&
+        errorKey.value == 'onboarding.errors.read') {
+      return checkStatus();
+    }
+    return complete();
+  }
 
   Future<void> complete() async {
-    if (_completionInFlight) {
+    if (_completionInFlight ||
+        isChecking ||
+        isTransitioning ||
+        _routeInFlight) {
       return;
     }
     _completionInFlight = true;
@@ -106,7 +156,7 @@ final class OnboardingController extends GetxController {
     result.when(
       success: (_) {
         state.value = OnboardingViewState.completed;
-        _authGateController.routeForCurrentState();
+        _routeAway();
       },
       failure: (failure) {
         state.value = OnboardingViewState.storageError;
@@ -114,6 +164,15 @@ final class OnboardingController extends GetxController {
       },
     );
     _completionInFlight = false;
+  }
+
+  void _routeAway() {
+    if (_routeInFlight) {
+      return;
+    }
+    _routeInFlight = true;
+    state.value = OnboardingViewState.routingAway;
+    _authGateController.routeForCurrentState();
   }
 
   @override

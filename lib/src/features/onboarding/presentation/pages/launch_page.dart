@@ -22,7 +22,8 @@ final class LaunchPage extends GetView<LaunchController> {
               const SpotterMark(),
               const SizedBox(height: 28),
               Obx(() {
-                if (controller.state.value == LaunchState.storageError) {
+                if (controller.state.value == LaunchState.storageError ||
+                    controller.state.value == LaunchState.unknownError) {
                   return _LaunchError(
                     message: (controller.errorKey.value ?? 'launch.error').tr,
                     onRetry: controller.resolve,

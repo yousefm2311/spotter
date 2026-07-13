@@ -47,10 +47,14 @@ void main() {
     return controller;
   }
 
-  test('tracks initial page and swipe index changes', () {
+  Future<void> settleStatusCheck() => Future<void>.delayed(Duration.zero);
+
+  test('tracks initial page and swipe index changes', () async {
     final controller = buildController();
 
     expect(controller.pageIndex.value, 0);
+    expect(controller.state.value, OnboardingViewState.checkingStatus);
+    await settleStatusCheck();
     expect(controller.state.value, OnboardingViewState.ready);
 
     controller.onPageChanged(1);
@@ -63,6 +67,7 @@ void main() {
   test('skip and complete persist once and enable auth routing', () async {
     await gate.onInit();
     final controller = buildController();
+    await settleStatusCheck();
 
     await controller.skip();
     await controller.skip();
@@ -71,7 +76,7 @@ void main() {
       await storage.readString(AppStorageKeys.onboardingCompleted),
       'completed',
     );
-    expect(controller.state.value, OnboardingViewState.completed);
+    expect(controller.state.value, OnboardingViewState.routingAway);
     expect(gate.status.value, isNotNull);
 
     controller.onClose();
@@ -79,6 +84,7 @@ void main() {
 
   test('storage failure keeps page stable and exposes retry state', () async {
     final controller = buildController();
+    await settleStatusCheck();
     storage.throwOnWrite = true;
 
     await controller.complete();
@@ -89,7 +95,22 @@ void main() {
 
     storage.throwOnWrite = false;
     await controller.retry();
-    expect(controller.state.value, OnboardingViewState.completed);
+    expect(controller.state.value, OnboardingViewState.routingAway);
+
+    controller.onClose();
+  });
+
+  test('storage read failure exposes retry status check', () async {
+    storage.throwOnRead = true;
+    final controller = buildController();
+    await settleStatusCheck();
+
+    expect(controller.state.value, OnboardingViewState.storageError);
+    expect(controller.errorKey.value, 'onboarding.errors.read');
+
+    storage.throwOnRead = false;
+    await controller.retry();
+    expect(controller.state.value, OnboardingViewState.ready);
 
     controller.onClose();
   });
@@ -98,9 +119,9 @@ void main() {
     await gate.onInit();
     storage.setString(AppStorageKeys.onboardingCompleted, 'completed');
     final controller = buildController();
-    await Future<void>.delayed(Duration.zero);
+    await settleStatusCheck();
 
-    expect(gate.status.value, isNotNull);
+    expect(controller.state.value, OnboardingViewState.routingAway);
 
     controller.onClose();
   });

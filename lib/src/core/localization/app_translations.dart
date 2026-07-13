@@ -44,6 +44,8 @@ const _localizedValues = <String, Map<String, String>>{
     'launch.logoLabel': 'Spotter app mark',
     'launch.loading': 'Preparing Spotter',
     'launch.error': 'Spotter could not finish startup.',
+    'launch.errors.timeout':
+        'Spotter is taking longer than expected to start. Try again.',
     'onboarding.page1.title': 'Someone there when you need them',
     'onboarding.page1.body':
         'Ask a trusted nearby person to visit a place, check details, take photos, or confirm what you need without traveling yourself.',
@@ -61,6 +63,8 @@ const _localizedValues = <String, Map<String, String>>{
     'onboarding.progress': 'Page @current of @total',
     'onboarding.errors.storage':
         'Could not save onboarding. Check storage access and try again.',
+    'onboarding.errors.read':
+        'Could not check onboarding status. Check storage access and try again.',
     'error.email': 'Enter a valid email address.',
     'error.password':
         'Password must be at least 8 characters and include letters and numbers.',
@@ -145,5 +149,9 @@ const _localizedValues = <String, Map<String, String>>{
         'إذا كان هذا البريد يمكنه استقبال تعليمات الاستعادة، سيتم إرسال رابط.',
     'success.verificationSent': 'تم إرسال بريد التفعيل.',
     'success.passwordUpdated': 'تم تحديث كلمة المرور.',
+    'launch.errors.timeout':
+        'استغرق تشغيل Spotter وقتا أطول من المتوقع. حاول مرة أخرى.',
+    'onboarding.errors.read':
+        'تعذر فحص حالة التعريف بالتطبيق. تحقق من التخزين وحاول مرة أخرى.',
   },
 };

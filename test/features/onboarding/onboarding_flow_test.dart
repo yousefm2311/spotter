@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -56,6 +58,99 @@ void main() {
 
     expect(Get.currentRoute, AppRoutes.login);
     expect(find.text('Sign in'), findsWidgets);
+  });
+
+  testWidgets(
+    'completed direct onboarding access routes away without page one',
+    (tester) async {
+      storage.setString(AppStorageKeys.onboardingCompleted, 'completed');
+
+      await tester.pumpWidget(
+        _Harness(
+          storage: storage,
+          repository: authRepository,
+          initialRoute: AppRoutes.onboarding,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Someone there when you need them'), findsNothing);
+
+      await tester.pumpAndSettle();
+
+      expect(Get.currentRoute, AppRoutes.login);
+      expect(find.text('Someone there when you need them'), findsNothing);
+    },
+  );
+
+  testWidgets('incomplete direct onboarding access renders first page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _Harness(
+        storage: storage,
+        repository: authRepository,
+        initialRoute: AppRoutes.onboarding,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, AppRoutes.onboarding);
+    expect(find.text('Someone there when you need them'), findsOneWidget);
+  });
+
+  testWidgets('direct onboarding read failure stays put and retries', (
+    tester,
+  ) async {
+    storage.throwOnRead = true;
+
+    await tester.pumpWidget(
+      _Harness(
+        storage: storage,
+        repository: authRepository,
+        initialRoute: AppRoutes.onboarding,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, AppRoutes.onboarding);
+    expect(
+      find.text(
+        'Could not check onboarding status. Check storage access and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Someone there when you need them'), findsNothing);
+
+    storage.throwOnRead = false;
+    await tester.tap(find.byKey(const Key('onboarding-status-retry')));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, AppRoutes.onboarding);
+    expect(find.text('Someone there when you need them'), findsOneWidget);
+  });
+
+  testWidgets('direct onboarding waits for status without first page flicker', (
+    tester,
+  ) async {
+    storage.readGate = Completer<void>();
+
+    await tester.pumpWidget(
+      _Harness(
+        storage: storage,
+        repository: authRepository,
+        initialRoute: AppRoutes.onboarding,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Preparing Spotter'), findsOneWidget);
+    expect(find.text('Someone there when you need them'), findsNothing);
+
+    storage.readGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Someone there when you need them'), findsOneWidget);
   });
 
   testWidgets(
@@ -162,6 +257,28 @@ void main() {
     expect(Get.currentRoute, AppRoutes.login);
   });
 
+  testWidgets('rapid next and back taps only advance one page at a time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _Harness(storage: storage, repository: authRepository),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('One account, two possibilities'), findsOneWidget);
+    expect(find.text('Follow the mission with confidence'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('onboarding-back')));
+    await tester.tap(find.byKey(const Key('onboarding-back')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Someone there when you need them'), findsOneWidget);
+  });
+
   testWidgets('get started saves after final page', (tester) async {
     await tester.pumpWidget(
       _Harness(storage: storage, repository: authRepository),
@@ -177,6 +294,28 @@ void main() {
     await tester.tap(find.byKey(const Key('onboarding-start')));
     await tester.pumpAndSettle();
 
+    expect(Get.currentRoute, AppRoutes.login);
+  });
+
+  testWidgets('rapid get started persists once', (tester) async {
+    await tester.pumpWidget(
+      _Harness(storage: storage, repository: authRepository),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('onboarding-start')));
+    await tester.tap(
+      find.byKey(const Key('onboarding-start')),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+
+    expect(storage.writeStringCalls, 1);
     expect(Get.currentRoute, AppRoutes.login);
   });
 
@@ -244,6 +383,7 @@ final class _Harness extends StatelessWidget {
     this.locale = const Locale('en', 'US'),
     this.themeMode = ThemeMode.light,
     this.textScaler = TextScaler.noScaling,
+    this.initialRoute = AppRoutes.launch,
   });
 
   final FakeLocalStorage storage;
@@ -252,6 +392,7 @@ final class _Harness extends StatelessWidget {
   final Locale locale;
   final ThemeMode themeMode;
   final TextScaler textScaler;
+  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +424,7 @@ final class _Harness extends StatelessWidget {
             permanent: true,
           );
         }),
-        initialRoute: AppRoutes.launch,
+        initialRoute: initialRoute,
         getPages: AppRoutes.pages(),
         translations: AppTranslations(),
         locale: locale,

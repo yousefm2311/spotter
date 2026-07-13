@@ -42,30 +42,40 @@ final class OnboardingPage extends GetView<OnboardingController> {
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              children: [
-                const _OnboardingTopBar(),
-                const _OnboardingOfflineBanner(),
-                Expanded(
-                  child: PageView.builder(
-                    controller: controller.pageController,
-                    itemCount: _pages.length,
-                    onPageChanged: controller.onPageChanged,
-                    itemBuilder: (context, index) {
-                      return _OnboardingStep(
-                        data: _pages[index],
-                        reduceMotion: reduceMotion,
-                      );
-                    },
+            child: Obx(() {
+              if (controller.isChecking ||
+                  controller.state.value == OnboardingViewState.routingAway) {
+                return const _OnboardingStatusSurface();
+              }
+              if (controller.state.value == OnboardingViewState.storageError &&
+                  controller.errorKey.value == 'onboarding.errors.read') {
+                return const _OnboardingFullError();
+              }
+              return Column(
+                children: [
+                  const _OnboardingTopBar(),
+                  const _OnboardingOfflineBanner(),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: controller.pageController,
+                      itemCount: _pages.length,
+                      onPageChanged: controller.onPageChanged,
+                      itemBuilder: (context, index) {
+                        return _OnboardingStep(
+                          data: _pages[index],
+                          reduceMotion: reduceMotion,
+                        );
+                      },
+                    ),
                   ),
-                ),
-                const _OnboardingErrorBanner(),
-                const SizedBox(height: 16),
-                const _OnboardingProgress(),
-                const SizedBox(height: 18),
-                const _OnboardingActions(),
-              ],
-            ),
+                  const _OnboardingErrorBanner(),
+                  const SizedBox(height: 16),
+                  const _OnboardingProgress(),
+                  const SizedBox(height: 18),
+                  const _OnboardingActions(),
+                ],
+              );
+            }),
           ),
         ),
       ),
@@ -103,7 +113,7 @@ final class _OnboardingTopBar extends GetView<OnboardingController> {
             }
             return TextButton(
               key: const Key('onboarding-skip'),
-              onPressed: controller.isSaving ? null : controller.skip,
+              onPressed: controller.canUsePageActions ? controller.skip : null,
               child: Text('onboarding.actions.skip'.tr),
             );
           }),
@@ -221,6 +231,7 @@ final class _OnboardingActions extends GetView<OnboardingController> {
       final index = controller.pageIndex.value;
       final isLast = index == OnboardingController.pageCount - 1;
       final saving = controller.isSaving;
+      final enabled = controller.canUsePageActions;
       return Row(
         children: [
           SizedBox(
@@ -237,7 +248,7 @@ final class _OnboardingActions extends GetView<OnboardingController> {
             child: FilledButton(
               key: Key(isLast ? 'onboarding-start' : 'onboarding-next'),
               style: FilledButton.styleFrom(minimumSize: const Size(132, 48)),
-              onPressed: saving ? null : controller.next,
+              onPressed: enabled ? controller.next : null,
               child: saving
                   ? const SizedBox(
                       width: 20,
@@ -254,6 +265,66 @@ final class _OnboardingActions extends GetView<OnboardingController> {
         ],
       );
     });
+  }
+}
+
+final class _OnboardingStatusSurface extends StatelessWidget {
+  const _OnboardingStatusSurface();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Semantics(
+        label: 'launch.loading'.tr,
+        liveRegion: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SpotterMark(),
+            const SizedBox(height: 28),
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 2.4),
+            ),
+            const SizedBox(height: 16),
+            Text('launch.loading'.tr, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+final class _OnboardingFullError extends GetView<OnboardingController> {
+  const _OnboardingFullError();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Semantics(
+        liveRegion: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SpotterMark(),
+            const SizedBox(height: 24),
+            Text(
+              (controller.errorKey.value ?? 'onboarding.errors.read').tr,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.error),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('onboarding-status-retry'),
+              onPressed: controller.retry,
+              child: Text('onboarding.actions.retry'.tr),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
