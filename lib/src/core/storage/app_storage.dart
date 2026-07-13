@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract interface class AppLocalStorage {
   Future<bool> readBool(String key);
   Future<void> writeBool(String key, bool value);
+  Future<String?> readString(String key);
+  Future<void> writeString(String key, String value);
   Future<void> remove(String key);
 }
 
@@ -25,6 +27,14 @@ final class SharedPreferencesAppLocalStorage implements AppLocalStorage {
   @override
   Future<void> writeBool(String key, bool value) async {
     await _preferences.setBool(key, value);
+  }
+
+  @override
+  Future<String?> readString(String key) async => _preferences.getString(key);
+
+  @override
+  Future<void> writeString(String key, String value) async {
+    await _preferences.setString(key, value);
   }
 
   @override
