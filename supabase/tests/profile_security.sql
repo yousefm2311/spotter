@@ -170,8 +170,10 @@ select function_privs_are(
 
 select public.test_set_anon();
 
-select is_empty(
+select throws_ok(
   $$ select id from public.profiles $$,
+  '42501',
+  null,
   'anonymous cannot read profiles'
 );
 
@@ -249,8 +251,10 @@ select lives_ok(
 
 select public.test_set_anon();
 
-select is_empty(
+select throws_ok(
   $$ select user_id from public.user_private_data $$,
+  '42501',
+  null,
   'anonymous cannot read private data'
 );
 
