@@ -1,48 +1,12 @@
-import 'package:flutter/widgets.dart';
+import 'package:get/get.dart';
 
-final class AppLocalizations {
-  const AppLocalizations(this.locale);
-
-  final Locale locale;
-
-  static const supportedLocales = [Locale('en'), Locale('ar')];
-
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
-
-  static AppLocalizations of(BuildContext context) {
-    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
-  }
-
-  bool get isArabic => locale.languageCode == 'ar';
-
-  String text(String key) =>
-      (_localizedValues[locale.languageCode] ?? _localizedValues['en']!)[key] ??
-      key;
-}
-
-final class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
-  const _AppLocalizationsDelegate();
-
+final class AppTranslations extends Translations {
   @override
-  bool isSupported(Locale locale) {
-    return AppLocalizations.supportedLocales
-        .map((value) => value.languageCode)
-        .contains(locale.languageCode);
-  }
-
-  @override
-  Future<AppLocalizations> load(Locale locale) async {
-    return AppLocalizations(locale);
-  }
-
-  @override
-  bool shouldReload(_AppLocalizationsDelegate old) => false;
+  Map<String, Map<String, String>> get keys => _localizedValues;
 }
 
 const _localizedValues = <String, Map<String, String>>{
-  'en': {
+  'en_US': {
     'app.title': 'Spotter',
     'auth.config.title': 'Configuration required',
     'auth.config.body':
@@ -75,6 +39,7 @@ const _localizedValues = <String, Map<String, String>>{
     'auth.verified.title': 'Authentication complete',
     'auth.verified.body':
         'The account is verified. Onboarding is intentionally not implemented in this phase.',
+    'auth.offline': 'Offline',
     'error.email': 'Enter a valid email address.',
     'error.password':
         'Password must be at least 8 characters and include letters and numbers.',
@@ -84,12 +49,13 @@ const _localizedValues = <String, Map<String, String>>{
     'error.offline': 'You appear to be offline.',
     'error.generic': 'Something went wrong. Try again.',
     'error.rateLimited': 'Too many attempts. Try again later.',
+    'error.invalidLink': 'This authentication link is invalid or expired.',
     'success.resetSent':
         'If this email can receive password reset instructions, a link will be sent.',
     'success.verificationSent': 'Verification email sent.',
     'success.passwordUpdated': 'Password updated.',
   },
-  'ar': {
+  'ar_EG': {
     'app.title': 'سبوتر',
     'auth.config.title': 'إعدادات مطلوبة',
     'auth.config.body':
@@ -122,6 +88,7 @@ const _localizedValues = <String, Map<String, String>>{
     'auth.verified.title': 'اكتمل تسجيل الدخول',
     'auth.verified.body':
         'الحساب مفعل. لم يتم تنفيذ Onboarding في هذه المرحلة عمدا.',
+    'auth.offline': 'غير متصل',
     'error.email': 'أدخل بريدا إلكترونيا صحيحا.',
     'error.password':
         'كلمة المرور يجب ألا تقل عن 8 أحرف وأن تحتوي حروفا وأرقاما.',
@@ -131,6 +98,7 @@ const _localizedValues = <String, Map<String, String>>{
     'error.offline': 'يبدو أنك غير متصل بالإنترنت.',
     'error.generic': 'حدث خطأ. حاول مرة أخرى.',
     'error.rateLimited': 'محاولات كثيرة. حاول لاحقا.',
+    'error.invalidLink': 'رابط المصادقة غير صالح أو منتهي.',
     'success.resetSent':
         'إذا كان هذا البريد يمكنه استقبال تعليمات الاستعادة، سيتم إرسال رابط.',
     'success.verificationSent': 'تم إرسال بريد التفعيل.',

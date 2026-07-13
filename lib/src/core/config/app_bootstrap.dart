@@ -1,9 +1,11 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotter/src/core/config/app_config.dart';
 import 'package:spotter/src/core/network/network_info.dart';
 import 'package:spotter/src/core/storage/app_storage.dart';
+import 'package:spotter/src/features/auth/data/auth_remote_data_source.dart';
 import 'package:spotter/src/features/auth/data/supabase_auth_repository.dart';
 import 'package:spotter/src/features/auth/domain/auth_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,6 +17,8 @@ final class AppBootstrap {
     required this.authRepository,
     required this.localStorage,
     required this.secureStorage,
+    required this.initialThemeMode,
+    required this.initialLocale,
   });
 
   final AppConfig config;
@@ -22,6 +26,8 @@ final class AppBootstrap {
   final AuthRepository authRepository;
   final AppLocalStorage localStorage;
   final SecureKeyValueStorage secureStorage;
+  final ThemeMode initialThemeMode;
+  final Locale initialLocale;
 
   bool get isConfigurationValid => configurationErrors.isEmpty;
 
@@ -30,10 +36,12 @@ final class AppBootstrap {
     final configurationErrors = config.validate();
     final preferences = await SharedPreferences.getInstance();
     final localStorage = SharedPreferencesAppLocalStorage(preferences);
+    final initialThemeMode = await resolveInitialThemeMode(localStorage);
+    final initialLocale = await resolveInitialLocale(localStorage);
     const secureStorage = FlutterSecureKeyValueStorage(FlutterSecureStorage());
     final networkInfo = ConnectivityNetworkInfo(Connectivity());
 
-    SupabaseClient? client;
+    AuthRemoteDataSource? remoteDataSource;
     if (configurationErrors.isEmpty) {
       await Supabase.initialize(
         url: config.supabaseUrl,
@@ -42,20 +50,69 @@ final class AppBootstrap {
           authFlowType: AuthFlowType.pkce,
         ),
       );
-      client = Supabase.instance.client;
+      final supabase = Supabase.instance;
+      remoteDataSource = SupabaseAuthRemoteDataSource(supabase.client);
     }
 
     return AppBootstrap(
       config: config,
       configurationErrors: configurationErrors,
       authRepository: SupabaseAuthRepository(
-        client: client,
+        remoteDataSource: remoteDataSource,
         networkInfo: networkInfo,
         localStorage: localStorage,
         secureStorage: secureStorage,
+        config: config,
       ),
       localStorage: localStorage,
       secureStorage: secureStorage,
+      initialThemeMode: initialThemeMode,
+      initialLocale: initialLocale,
     );
   }
+
+  static Future<ThemeMode> resolveInitialThemeMode(
+    AppLocalStorage storage,
+  ) async {
+    return switch (await storage.readString(ThemeControllerStorage.key)) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.system,
+    };
+  }
+
+  static Future<Locale> resolveInitialLocale(
+    AppLocalStorage storage, {
+    Locale? deviceLocale,
+  }) async {
+    final savedLocale = await storage.readString(LocaleControllerStorage.key);
+    final locale = _localeFromStorage(savedLocale);
+    if (locale != null) {
+      return locale;
+    }
+    final platformLocale =
+        deviceLocale ?? WidgetsBinding.instance.platformDispatcher.locale;
+    return switch (platformLocale.languageCode) {
+      'ar' => const Locale('ar', 'EG'),
+      'en' => const Locale('en', 'US'),
+      _ => const Locale('en', 'US'),
+    };
+  }
+
+  static Locale? _localeFromStorage(String? value) {
+    return switch (value) {
+      'ar_EG' || 'ar' => const Locale('ar', 'EG'),
+      'en_US' || 'en' => const Locale('en', 'US'),
+      _ => null,
+    };
+  }
+}
+
+abstract final class ThemeControllerStorage {
+  static const key = 'settings.theme_mode';
+}
+
+abstract final class LocaleControllerStorage {
+  static const key = 'settings.locale';
 }
