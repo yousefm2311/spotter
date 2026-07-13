@@ -7,10 +7,10 @@ select plan(47);
 create or replace function public.test_set_auth(test_user_id uuid)
 returns void
 language plpgsql
-security definer
 set search_path = public, pg_temp
 as $$
 begin
+  reset role;
   perform set_config('request.jwt.claim.sub', test_user_id::text, true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
@@ -20,10 +20,10 @@ $$;
 create or replace function public.test_set_anon()
 returns void
 language plpgsql
-security definer
 set search_path = public, pg_temp
 as $$
 begin
+  reset role;
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claim.role', 'anon', true);
   set local role anon;
@@ -102,6 +102,36 @@ select is(
 
 select lives_ok(
   $$
+    insert into auth.users (
+      instance_id,
+      id,
+      aud,
+      role,
+      email,
+      encrypted_password,
+      email_confirmed_at,
+      raw_user_meta_data,
+      created_at,
+      updated_at
+    )
+    values (
+      '00000000-0000-0000-0000-000000000000',
+      '30000000-0000-0000-0000-000000000003',
+      'authenticated',
+      'authenticated',
+      'server-created@example.com',
+      'not-used',
+      now(),
+      '{"full_name":"Server Seed"}'::jsonb,
+      now(),
+      now()
+    );
+    delete from public.user_settings
+    where user_id = '30000000-0000-0000-0000-000000000003';
+    delete from public.user_private_data
+    where user_id = '30000000-0000-0000-0000-000000000003';
+    delete from public.profiles
+    where id = '30000000-0000-0000-0000-000000000003';
     insert into public.profiles(id, full_name, theme_mode, account_status, execution_eligibility_status)
     values (
       '30000000-0000-0000-0000-000000000003',
