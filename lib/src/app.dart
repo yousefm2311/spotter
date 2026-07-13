@@ -1,56 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:get/get.dart';
+import 'package:spotter/src/app/initial_binding.dart';
 import 'package:spotter/src/core/config/app_bootstrap.dart';
-import 'package:spotter/src/core/localization/app_localizations.dart';
+import 'package:spotter/src/core/localization/app_translations.dart';
+import 'package:spotter/src/core/routing/app_routes.dart';
 import 'package:spotter/src/core/theme/app_theme.dart';
-import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
-import 'package:spotter/src/features/auth/presentation/auth_controller.dart';
-import 'package:spotter/src/features/auth/presentation/auth_screen.dart';
 
-final class SpotterApp extends StatefulWidget {
+final class SpotterApp extends StatelessWidget {
   const SpotterApp({required this.bootstrap, super.key});
 
   final AppBootstrap bootstrap;
 
   @override
-  State<SpotterApp> createState() => _SpotterAppState();
-}
-
-final class _SpotterAppState extends State<SpotterApp> {
-  late final AuthController _authController;
-
-  @override
-  void initState() {
-    super.initState();
-    _authController = AuthController(
-      AuthUseCases(widget.bootstrap.authRepository),
-    )..initialize(configurationValid: widget.bootstrap.isConfigurationValid);
-  }
-
-  @override
-  void dispose() {
-    _authController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return GetMaterialApp(
       title: 'Spotter',
       debugShowCheckedModeBanner: false,
+      initialBinding: InitialBinding(bootstrap),
+      initialRoute: AppRoutes.authGate,
+      getPages: AppRoutes.pages(),
+      translations: AppTranslations(),
+      locale: const Locale('en'),
+      fallbackLocale: const Locale('en'),
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
       localizationsDelegates: const [
-        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: AuthScreen(
-        controller: _authController,
-        configurationErrors: widget.bootstrap.configurationErrors,
-      ),
+      supportedLocales: const [Locale('en'), Locale('ar')],
     );
   }
 }

@@ -9,12 +9,13 @@ create table if not exists public.profiles (
     check (
       execution_eligibility_status in (
         'not_started',
-        'pending_verification',
-        'under_review',
-        'eligible',
+        'incomplete',
+        'pending_review',
+        'verified',
         'requires_update',
         'temporarily_restricted',
-        'rejected'
+        'rejected',
+        'expired'
       )
     ),
   created_at timestamptz not null default now(),

@@ -14,6 +14,16 @@ Implemented scope stops at:
 Onboarding, KYC, home, missions, wallet, notifications, and availability are
 not implemented in this phase.
 
+## Architecture
+
+- Clean Architecture with feature-first modules
+- GetX for routing, dependency injection, bindings, middleware, controllers,
+  reactive UI state, theme switching, locale switching, and auth orchestration
+- Supabase access isolated inside data sources
+- Repository and result patterns for domain-facing operations
+- Unified user account model with no requester, worker, role, or account type
+  split
+
 ## Requirements
 
 - Flutter 3.41.9 or newer stable

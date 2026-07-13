@@ -10,6 +10,7 @@ final class FakeAuthRepository implements AuthRepository {
     status: AuthGateStatus.unauthenticated,
   );
   int signInCalls = 0;
+  AppFailure? nextFailure;
 
   @override
   Stream<AuthSessionState> authStateChanges() => _controller.stream;
@@ -21,6 +22,11 @@ final class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AppResult<AuthSessionState>> signUp(SignUpRequest request) async {
+    final failure = nextFailure;
+    if (failure != null) {
+      nextFailure = null;
+      return AppFailureResult(failure);
+    }
     state = AuthSessionState(
       status: AuthGateStatus.authenticatedUnverified,
       user: AuthUser(
@@ -36,6 +42,11 @@ final class FakeAuthRepository implements AuthRepository {
   @override
   Future<AppResult<AuthSessionState>> signIn(SignInRequest request) async {
     signInCalls += 1;
+    final failure = nextFailure;
+    if (failure != null) {
+      nextFailure = null;
+      return AppFailureResult(failure);
+    }
     state = AuthSessionState(
       status: AuthGateStatus.authenticatedVerified,
       user: AuthUser(id: 'user-1', email: request.email, isEmailVerified: true),

@@ -1,0 +1,40 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:get/get.dart';
+import 'package:spotter/src/core/config/app_bootstrap.dart';
+import 'package:spotter/src/core/config/app_config.dart';
+import 'package:spotter/src/core/localization/locale_controller.dart';
+import 'package:spotter/src/core/network/network_status_controller.dart';
+import 'package:spotter/src/core/storage/app_storage.dart';
+import 'package:spotter/src/core/theme/theme_controller.dart';
+import 'package:spotter/src/features/auth/domain/auth_repository.dart';
+import 'package:spotter/src/features/auth/domain/auth_use_cases.dart';
+import 'package:spotter/src/features/auth/presentation/controllers/auth_gate_controller.dart';
+
+final class InitialBinding extends Bindings {
+  InitialBinding(this._bootstrap);
+
+  final AppBootstrap _bootstrap;
+
+  @override
+  void dependencies() {
+    Get.put<AppConfig>(_bootstrap.config, permanent: true);
+    Get.put<List<String>>(_bootstrap.configurationErrors, permanent: true);
+    Get.put<AppLocalStorage>(_bootstrap.localStorage, permanent: true);
+    Get.put<SecureKeyValueStorage>(_bootstrap.secureStorage, permanent: true);
+    Get.put<AuthRepository>(_bootstrap.authRepository, permanent: true);
+    Get.put<AuthUseCases>(
+      AuthUseCases(Get.find<AuthRepository>()),
+      permanent: true,
+    );
+    Get.put(NetworkStatusController(Connectivity()), permanent: true);
+    Get.put(ThemeController(Get.find<AppLocalStorage>()), permanent: true);
+    Get.put(LocaleController(Get.find<AppLocalStorage>()), permanent: true);
+    Get.put(
+      AuthGateController(
+        useCases: Get.find<AuthUseCases>(),
+        configurationValid: _bootstrap.isConfigurationValid,
+      ),
+      permanent: true,
+    );
+  }
+}
