@@ -37,12 +37,15 @@ Deno.serve(async (request) => {
     return json({ error: "unauthorized" }, 401);
   }
   const rateLimit = await client.rpc("identity_check_rate_limit", {
-    operation: "delete_document",
+    p_operation: "delete_document",
     max_attempts: 20,
     window_seconds: 60,
   });
   if (rateLimit.error) {
-    return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+    if (rateLimit.error.code === "P0001") {
+      return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+    }
+    return json({ error: "server_misconfigured" }, 500);
   }
   const payloadHash = await sha256Hex(JSON.stringify(body));
   const { data: storagePath, error } = await client.rpc(
@@ -69,10 +72,19 @@ Deno.serve(async (request) => {
     .from("identity-documents")
     .remove([storagePath]);
   if (remove.error) {
+    await client.rpc("identity_mark_document_cleanup_failed", {
+      storage_path: storagePath,
+      idempotency_key: body.idempotencyKey,
+    });
     return json({ error: "storage_failure" }, 502);
   }
   await serviceClient.rpc("identity_mark_document_cleanup_done", {
     storage_path: storagePath,
+  });
+  await client.rpc("identity_complete_document_delete", {
+    verification_id: body.verificationId,
+    side: body.side,
+    idempotency_key: body.idempotencyKey,
   });
   return json({ deleted: true });
 });

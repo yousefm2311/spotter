@@ -47,13 +47,15 @@ export async function handleIdentityRpc(
   if (userError || !userResult.user) {
     return json({ error: "unauthorized" }, 401);
   }
-  const rateLimit = await client.rpc("identity_check_rate_limit", {
-    operation: rpcName,
-    max_attempts: 30,
-    window_seconds: 60,
-  });
+  const rateLimit = await client.rpc(
+    "identity_check_rate_limit",
+    rateLimitRpcArgs(rpcName),
+  );
   if (rateLimit.error) {
-    return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+    if (rateLimit.error.code === "P0001") {
+      return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+    }
+    return json({ error: "server_misconfigured" }, 500);
   }
   const provider = createIdentityProviderAdapter();
   if (
@@ -79,6 +81,14 @@ export function requireString(
     : undefined;
 }
 
+export function rateLimitRpcArgs(rpcName: string): RpcBody {
+  return {
+    p_operation: rpcName,
+    max_attempts: 30,
+    window_seconds: 60,
+  };
+}
+
 async function safeJson(
   request: Request,
 ): Promise<{ ok: true; value: RpcBody } | { ok: false }> {
@@ -101,7 +111,7 @@ export async function sha256Hex(value: string | Uint8Array): Promise<string> {
   const bytes = typeof value === "string"
     ? new TextEncoder().encode(value)
     : value;
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest("SHA-256", bytes.slice());
   return [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");

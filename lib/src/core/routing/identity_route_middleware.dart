@@ -17,7 +17,7 @@ final class IdentityRouteMiddleware extends GetMiddleware {
       return null;
     }
     if (!Get.isRegistered<GetMyProfile>()) {
-      return null;
+      return const RouteSettings(name: AppRoutes.configuration);
     }
     if (route != null && Get.isRegistered<IdentityAccessController>()) {
       final access = Get.find<IdentityAccessController>();

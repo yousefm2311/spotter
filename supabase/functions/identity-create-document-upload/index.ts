@@ -48,12 +48,15 @@ Deno.serve(async (request) => {
     return json({ error: "unauthorized" }, 401);
   }
   const rateLimit = await client.rpc("identity_check_rate_limit", {
-    operation: "create_document_upload",
+    p_operation: "create_document_upload",
     max_attempts: 12,
     window_seconds: 60,
   });
   if (rateLimit.error) {
-    return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+    if (rateLimit.error.code === "P0001") {
+      return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+    }
+    return json({ error: "server_misconfigured" }, 500);
   }
   if (createIdentityProviderAdapter().availability() !== "configured") {
     return json({ error: "provider_unavailable" }, 503);

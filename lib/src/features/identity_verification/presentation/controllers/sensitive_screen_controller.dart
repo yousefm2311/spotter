@@ -8,7 +8,7 @@ final class SensitiveScreenController extends GetxController {
   Future<void> enter() async {
     _activeScreens++;
     if (_activeScreens == 1) {
-      await _channel.invokeMethod<void>('enable');
+      await _invoke('enable');
     }
   }
 
@@ -18,14 +18,24 @@ final class SensitiveScreenController extends GetxController {
     }
     _activeScreens--;
     if (_activeScreens == 0) {
-      await _channel.invokeMethod<void>('disable');
+      await _invoke('disable');
     }
   }
 
   @override
   void onClose() {
     _activeScreens = 0;
-    _channel.invokeMethod<void>('disable');
+    _invoke('disable');
     super.onClose();
+  }
+
+  Future<void> _invoke(String method) async {
+    try {
+      await _channel.invokeMethod<void>(method);
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
   }
 }

@@ -7,6 +7,9 @@ Deno.serve(async (request) => {
     return json({ error: "method_not_allowed" }, 405);
   }
   const body = await request.text();
+  if (new TextEncoder().encode(body).byteLength > 128 * 1024) {
+    return json({ error: "body_too_large" }, 413);
+  }
   const provider = createIdentityProviderAdapter();
   if (provider.availability() !== "configured") {
     return json({ error: "provider_unavailable" }, 503);
@@ -39,11 +42,14 @@ Deno.serve(async (request) => {
   const eventHash = await hash(body);
   const verification = await serviceClient
     .from("identity_verifications")
-    .select("id,status,user_id")
+    .select("id,status,user_id,provider_key")
     .eq("provider_case_reference", event.providerCaseReference)
     .maybeSingle();
   if (verification.error || !verification.data) {
     return json({ error: "unknown_provider_case" }, 404);
+  }
+  if (verification.data.provider_key !== event.providerKey) {
+    return json({ error: "provider_case_mismatch" }, 403);
   }
   const targetStatus = targetStatusFor(event.type);
   if (!targetStatus) {
@@ -74,7 +80,7 @@ Deno.serve(async (request) => {
   const decision = await serviceClient.rpc("identity_apply_trusted_decision", {
     verification_id: verification.data.id,
     next_status: targetStatus,
-    rejection_code: event.rejectionCode ?? null,
+    safe_rejection_code: event.rejectionCode ?? null,
   });
   if (decision.error) {
     await serviceClient.from("identity_provider_events")

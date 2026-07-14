@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(36);
 
 create or replace function public.identity_test_set_auth(test_user_id uuid)
 returns void
@@ -347,6 +347,42 @@ select function_privs_are(
   'authenticated',
   array[]::text[],
   'authenticated cannot execute trusted decision function'
+);
+
+select function_privs_are(
+  'public',
+  'identity_apply_trusted_decision',
+  array['uuid', 'text', 'text'],
+  'anon',
+  array[]::text[],
+  'anonymous cannot execute trusted decision function'
+);
+
+select function_privs_are(
+  'public',
+  'identity_apply_trusted_decision',
+  array['uuid', 'text', 'text'],
+  'service_role',
+  array['EXECUTE'],
+  'service role can execute trusted decision function'
+);
+
+select function_privs_are(
+  'public',
+  'identity_claim_idempotency',
+  array['text', 'text', 'text', 'uuid'],
+  'authenticated',
+  array[]::text[],
+  'authenticated cannot directly claim idempotency keys'
+);
+
+select function_privs_are(
+  'public',
+  'identity_complete_idempotency',
+  array['text', 'text', 'text', 'uuid', 'jsonb', 'text'],
+  'authenticated',
+  array[]::text[],
+  'authenticated cannot directly complete idempotency keys'
 );
 
 select function_privs_are(

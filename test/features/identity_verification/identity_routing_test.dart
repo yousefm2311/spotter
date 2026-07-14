@@ -65,6 +65,44 @@ void main() {
     },
   );
 
+  test(
+    'identity middleware fails closed when profile access is not registered',
+    () {
+      final authRepo = FakeAuthRepository()
+        ..state = const AuthSessionState(
+          status: AuthGateStatus.authenticatedVerified,
+          user: AuthUser(
+            id: 'user-1',
+            email: 'user@example.com',
+            isEmailVerified: true,
+          ),
+        );
+      final gate = Get.put(
+        AuthGateController(
+          useCases: AuthUseCases(authRepo),
+          configurationValid: true,
+        ),
+      );
+      gate.applySessionState(
+        const AuthSessionState(
+          status: AuthGateStatus.authenticatedVerified,
+          user: AuthUser(
+            id: 'user-1',
+            email: 'user@example.com',
+            isEmailVerified: true,
+          ),
+        ),
+      );
+      Get.put(OnboardingAccessController(completed: true));
+
+      final redirect = IdentityRouteMiddleware().redirect(
+        AppRoutes.identityDocumentFront,
+      );
+
+      expect(redirect?.name, AppRoutes.configuration);
+    },
+  );
+
   testWidgets('cold start direct data review resolves through access gate', (
     tester,
   ) async {
