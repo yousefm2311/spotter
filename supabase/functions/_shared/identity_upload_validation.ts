@@ -26,7 +26,13 @@ export function imageDimensions(
   bytes: Uint8Array,
   mimeType: string,
 ): { width: number; height: number } | null {
-  if (mimeType === "image/png" && bytes.byteLength >= 24) {
+  if (mimeType === "image/png" && bytes.byteLength >= 33) {
+    if (
+      bytes[12] !== 0x49 || bytes[13] !== 0x48 || bytes[14] !== 0x44 ||
+      bytes[15] !== 0x52
+    ) {
+      return null;
+    }
     return {
       width: readUint32(bytes, 16),
       height: readUint32(bytes, 20),
@@ -41,6 +47,11 @@ export function imageDimensions(
     }
   }
   if (mimeType !== "image/jpeg") {
+    return null;
+  }
+  if (
+    bytes[bytes.byteLength - 2] !== 0xff || bytes[bytes.byteLength - 1] !== 0xd9
+  ) {
     return null;
   }
   let offset = 2;

@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(42);
 
 create or replace function public.identity_test_set_auth(test_user_id uuid)
 returns void
@@ -383,6 +383,60 @@ select function_privs_are(
   'authenticated',
   array[]::text[],
   'authenticated cannot directly complete idempotency keys'
+);
+
+select function_privs_are(
+  'public',
+  'identity_complete_document_delete',
+  array['uuid', 'text', 'text'],
+  'authenticated',
+  array[]::text[],
+  'authenticated cannot execute legacy cleanup completion helper'
+);
+
+select function_privs_are(
+  'public',
+  'identity_mark_document_cleanup_failed',
+  array['text', 'text'],
+  'authenticated',
+  array[]::text[],
+  'authenticated cannot execute legacy cleanup failure helper'
+);
+
+select function_privs_are(
+  'public',
+  'identity_mark_document_cleanup_done',
+  array['text'],
+  'authenticated',
+  array[]::text[],
+  'authenticated cannot execute path-only cleanup done helper'
+);
+
+select function_privs_are(
+  'public',
+  'identity_mark_document_cleanup_done',
+  array['uuid', 'uuid', 'text', 'text', 'text'],
+  'service_role',
+  array['EXECUTE'],
+  'service role can execute ownership-scoped cleanup done helper'
+);
+
+select function_privs_are(
+  'public',
+  'identity_mark_document_cleanup_failed',
+  array['uuid', 'uuid', 'text', 'text', 'text'],
+  'service_role',
+  array['EXECUTE'],
+  'service role can execute ownership-scoped cleanup failure helper'
+);
+
+select function_privs_are(
+  'public',
+  'identity_complete_document_delete',
+  array['uuid', 'uuid', 'text', 'text', 'uuid'],
+  'service_role',
+  array['EXECUTE'],
+  'service role can execute ownership-scoped cleanup completion helper'
 );
 
 select function_privs_are(

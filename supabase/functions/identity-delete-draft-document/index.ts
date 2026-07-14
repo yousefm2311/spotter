@@ -7,6 +7,14 @@ type DeleteBody = {
   idempotencyKey?: string;
 };
 
+type CleanupClaim = {
+  deleted?: boolean;
+  idempotent?: boolean;
+  documentId?: string;
+  storagePath?: string | null;
+  side?: string;
+};
+
 Deno.serve(async (request) => {
   if (request.method !== "POST") {
     return json({ error: "method_not_allowed" }, 405);
@@ -48,7 +56,7 @@ Deno.serve(async (request) => {
     return json({ error: "server_misconfigured" }, 500);
   }
   const payloadHash = await sha256Hex(JSON.stringify(body));
-  const { data: storagePath, error } = await client.rpc(
+  const { data: cleanup, error } = await client.rpc(
     "identity_delete_draft_document",
     {
       verification_id: body.verificationId,
@@ -57,13 +65,20 @@ Deno.serve(async (request) => {
       payload_hash: payloadHash,
     },
   );
-  if (error || typeof storagePath !== "string") {
+  const cleanupClaim = cleanup as CleanupClaim | null;
+  if (error || !cleanupClaim) {
     return json({
-      error: error?.code === "P0001" ? "invalid_state" : "not_found",
-    }, error?.code === "P0001" ? 409 : 404);
+      error: stableDeleteError(error?.code),
+    }, deleteStatus(error?.code));
   }
+  const storagePath = typeof cleanupClaim.storagePath === "string"
+    ? cleanupClaim.storagePath
+    : "";
   if (storagePath.length === 0) {
-    return json({ deleted: true, idempotent: true });
+    return json({
+      deleted: true,
+      idempotent: cleanupClaim.idempotent === true,
+    });
   }
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false },
@@ -72,22 +87,38 @@ Deno.serve(async (request) => {
     .from("identity-documents")
     .remove([storagePath]);
   if (remove.error) {
-    await client.rpc("identity_mark_document_cleanup_failed", {
-      storage_path: storagePath,
-      idempotency_key: body.idempotencyKey,
+    await serviceClient.rpc("identity_mark_document_cleanup_failed", {
+      p_user_id: userResult.user.id,
+      p_verification_id: body.verificationId,
+      p_side: body.side,
+      p_storage_path: storagePath,
+      p_idempotency_key: body.idempotencyKey,
     });
     return json({ error: "storage_failure" }, 502);
   }
   await serviceClient.rpc("identity_mark_document_cleanup_done", {
-    storage_path: storagePath,
-  });
-  await client.rpc("identity_complete_document_delete", {
-    verification_id: body.verificationId,
-    side: body.side,
-    idempotency_key: body.idempotencyKey,
+    p_user_id: userResult.user.id,
+    p_verification_id: body.verificationId,
+    p_side: body.side,
+    p_storage_path: storagePath,
+    p_idempotency_key: body.idempotencyKey,
   });
   return json({ deleted: true });
 });
+
+function stableDeleteError(code: string | undefined): string {
+  if (code === "22023") return "idempotency_payload_mismatch";
+  if (code === "P0001") return "invalid_state";
+  if (code === "28000") return "unauthorized";
+  return "not_found";
+}
+
+function deleteStatus(code: string | undefined): number {
+  if (code === "22023") return 400;
+  if (code === "P0001") return 409;
+  if (code === "28000") return 401;
+  return 404;
+}
 
 async function safeBody(request: Request): Promise<DeleteBody | null> {
   try {
