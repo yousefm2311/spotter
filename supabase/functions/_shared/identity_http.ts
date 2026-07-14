@@ -34,13 +34,6 @@ export async function handleIdentityRpc(
   if (!body.ok) {
     return json({ error: "invalid_json" }, 400);
   }
-  const provider = createIdentityProviderAdapter();
-  if (
-    provider.availability() !== "configured" &&
-    rpcName !== "identity_start_verification"
-  ) {
-    return json({ error: "provider_unavailable" }, 503);
-  }
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   if (!supabaseUrl || !anonKey) {
@@ -53,6 +46,21 @@ export async function handleIdentityRpc(
   const { data: userResult, error: userError } = await client.auth.getUser();
   if (userError || !userResult.user) {
     return json({ error: "unauthorized" }, 401);
+  }
+  const rateLimit = await client.rpc("identity_check_rate_limit", {
+    operation: rpcName,
+    max_attempts: 30,
+    window_seconds: 60,
+  });
+  if (rateLimit.error) {
+    return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+  }
+  const provider = createIdentityProviderAdapter();
+  if (
+    provider.availability() !== "configured" &&
+    rpcName !== "identity_start_verification"
+  ) {
+    return json({ error: "provider_unavailable" }, 503);
   }
   const { data, error } = await client.rpc(rpcName, await mapBody(body.value));
   if (error) {

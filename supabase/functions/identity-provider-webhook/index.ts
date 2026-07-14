@@ -37,10 +37,22 @@ Deno.serve(async (request) => {
     auth: { persistSession: false },
   });
   const eventHash = await hash(body);
+  const verification = await serviceClient
+    .from("identity_verifications")
+    .select("id,status,user_id")
+    .eq("provider_case_reference", event.providerCaseReference)
+    .maybeSingle();
+  if (verification.error || !verification.data) {
+    return json({ error: "unknown_provider_case" }, 404);
+  }
+  const targetStatus = targetStatusFor(event.type);
+  if (!targetStatus) {
+    return json({ error: "invalid_transition" }, 409);
+  }
   const insert = await serviceClient.from("identity_provider_events").insert({
     provider_key: event.providerKey,
     provider_event_id: event.eventId,
-    verification_id: event.verificationId,
+    verification_id: verification.data.id,
     event_hash: eventHash,
     event_timestamp: new Date(Number(timestamp)).toISOString(),
     event_type: event.type,
@@ -59,14 +71,31 @@ Deno.serve(async (request) => {
     }
     return json({ error: "conflicting_duplicate_event" }, 409);
   }
-  return json({ accepted: true });
+  const decision = await serviceClient.rpc("identity_apply_trusted_decision", {
+    verification_id: verification.data.id,
+    next_status: targetStatus,
+    rejection_code: event.rejectionCode ?? null,
+  });
+  if (decision.error) {
+    await serviceClient.from("identity_provider_events")
+      .update({ status: "failed" })
+      .eq("provider_key", event.providerKey)
+      .eq("provider_event_id", event.eventId);
+    return json({ error: "invalid_transition" }, 409);
+  }
+  await serviceClient.from("identity_provider_events")
+    .update({ status: "processed" })
+    .eq("provider_key", event.providerKey)
+    .eq("provider_event_id", event.eventId);
+  return json({ accepted: true, processed: true });
 });
 
 function parseEvent(body: string): {
   providerKey: string;
   eventId: string;
-  verificationId: string;
+  providerCaseReference: string;
   type: string;
+  rejectionCode?: string;
 } | null {
   try {
     const value = JSON.parse(body);
@@ -74,7 +103,7 @@ function parseEvent(body: string): {
     const record = value as Record<string, unknown>;
     if (
       typeof record.eventId !== "string" ||
-      typeof record.verificationId !== "string" ||
+      typeof record.providerCaseReference !== "string" ||
       typeof record.type !== "string"
     ) {
       return null;
@@ -84,11 +113,31 @@ function parseEvent(body: string): {
         ? record.providerKey
         : "production",
       eventId: record.eventId,
-      verificationId: record.verificationId,
+      providerCaseReference: record.providerCaseReference,
       type: record.type,
+      rejectionCode: typeof record.rejectionCode === "string"
+        ? record.rejectionCode
+        : undefined,
     };
   } catch {
     return null;
+  }
+}
+
+function targetStatusFor(type: string): string | null {
+  switch (type) {
+    case "case.submitted":
+      return "submitted";
+    case "case.manual_review":
+      return "pending_manual_review";
+    case "case.verified":
+      return "verified";
+    case "case.rejected":
+      return "rejected";
+    case "case.resubmission_required":
+      return "resubmission_required";
+    default:
+      return null;
   }
 }
 

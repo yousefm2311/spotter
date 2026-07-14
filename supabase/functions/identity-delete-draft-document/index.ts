@@ -32,6 +32,18 @@ Deno.serve(async (request) => {
     global: { headers: { authorization } },
     auth: { persistSession: false },
   });
+  const { data: userResult, error: userError } = await client.auth.getUser();
+  if (userError || !userResult.user) {
+    return json({ error: "unauthorized" }, 401);
+  }
+  const rateLimit = await client.rpc("identity_check_rate_limit", {
+    operation: "delete_document",
+    max_attempts: 20,
+    window_seconds: 60,
+  });
+  if (rateLimit.error) {
+    return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+  }
   const payloadHash = await sha256Hex(JSON.stringify(body));
   const { data: storagePath, error } = await client.rpc(
     "identity_delete_draft_document",
@@ -47,6 +59,9 @@ Deno.serve(async (request) => {
       error: error?.code === "P0001" ? "invalid_state" : "not_found",
     }, error?.code === "P0001" ? 409 : 404);
   }
+  if (storagePath.length === 0) {
+    return json({ deleted: true, idempotent: true });
+  }
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false },
   });
@@ -56,6 +71,9 @@ Deno.serve(async (request) => {
   if (remove.error) {
     return json({ error: "storage_failure" }, 502);
   }
+  await serviceClient.rpc("identity_mark_document_cleanup_done", {
+    storage_path: storagePath,
+  });
   return json({ deleted: true });
 });
 

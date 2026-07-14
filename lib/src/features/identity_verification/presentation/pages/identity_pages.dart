@@ -45,6 +45,32 @@ final class IdentityOverviewPage extends GetView<IdentityOverviewController> {
   }
 }
 
+final class IdentityAccessGatePage
+    extends GetView<IdentityAccessGateController> {
+  const IdentityAccessGatePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Obx(
+          () => _IdentityBody(
+            state: controller.state.value,
+            errorKey: controller.errorKey.value,
+            onRetry: () => controller.resolve(
+              Get.parameters['requested'] ??
+                  (Get.arguments is String
+                      ? Get.arguments as String
+                      : AppRoutes.identity),
+            ),
+            children: const [],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 final class IdentityConsentPage extends GetView<IdentityConsentController> {
   const IdentityConsentPage({super.key});
 

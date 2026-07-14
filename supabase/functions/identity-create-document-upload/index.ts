@@ -1,6 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { json, sha256Hex } from "../_shared/identity_http.ts";
 import { createIdentityProviderAdapter } from "../_shared/identity_provider.ts";
+import {
+  decodeBase64,
+  imageDimensions,
+  signatureMatches,
+} from "../_shared/identity_upload_validation.ts";
 
 type UploadBody = {
   verificationId?: string;
@@ -19,9 +24,6 @@ Deno.serve(async (request) => {
   const authorization = request.headers.get("authorization");
   if (!authorization) {
     return json({ error: "unauthorized" }, 401);
-  }
-  if (createIdentityProviderAdapter().availability() !== "configured") {
-    return json({ error: "provider_unavailable" }, 503);
   }
   const body = await safeBody(request);
   if (!body) {
@@ -45,9 +47,33 @@ Deno.serve(async (request) => {
   if (userError || !userResult.user) {
     return json({ error: "unauthorized" }, 401);
   }
+  const rateLimit = await client.rpc("identity_check_rate_limit", {
+    operation: "create_document_upload",
+    max_attempts: 12,
+    window_seconds: 60,
+  });
+  if (rateLimit.error) {
+    return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+  }
+  if (createIdentityProviderAdapter().availability() !== "configured") {
+    return json({ error: "provider_unavailable" }, 503);
+  }
   const bytes = decodeBase64(body.contentBase64!);
+  if (!bytes) {
+    return json({ error: "invalid_base64" }, 400);
+  }
   if (bytes.byteLength !== body.byteSize) {
     return json({ error: "byte_size_mismatch" }, 400);
+  }
+  const dimensions = imageDimensions(bytes, body.mimeType!);
+  if (!dimensions) {
+    return json({ error: "corrupt_image" }, 400);
+  }
+  if (dimensions.width < 320 || dimensions.height < 200) {
+    return json({ error: "image_too_small" }, 400);
+  }
+  if (dimensions.width * dimensions.height > 24000000) {
+    return json({ error: "image_too_large" }, 400);
   }
   const actualHash = await sha256Hex(bytes);
   if (actualHash !== body.sha256Hash!.toLowerCase()) {
@@ -80,16 +106,22 @@ Deno.serve(async (request) => {
     byteSize: body.byteSize,
     sha256Hash: actualHash,
   }));
-  const { data, error } = await client.rpc("identity_server_confirm_document", {
-    verification_id: body.verificationId,
-    side: body.side,
-    storage_path: storagePath,
-    mime_type: body.mimeType,
-    byte_size: body.byteSize,
-    sha256_hash: actualHash,
-    idempotency_key: body.idempotencyKey,
-    payload_hash: payloadHash,
-  });
+  const documentId = crypto.randomUUID();
+  const { data, error } = await serviceClient.rpc(
+    "identity_server_confirm_document",
+    {
+      verification_id: body.verificationId,
+      authenticated_user_id: userResult.user.id,
+      side: body.side,
+      storage_path: storagePath,
+      mime_type: body.mimeType,
+      byte_size: body.byteSize,
+      sha256_hash: actualHash,
+      document_id: documentId,
+      idempotency_key: body.idempotencyKey,
+      payload_hash: payloadHash,
+    },
+  );
   if (error) {
     await serviceClient.storage.from("identity-documents").remove([
       storagePath,
@@ -101,7 +133,11 @@ Deno.serve(async (request) => {
 
 async function safeBody(request: Request): Promise<UploadBody | null> {
   try {
-    const value = await request.json();
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > 8 * 1024 * 1024) {
+      return null;
+    }
+    const value = JSON.parse(text);
     return value && typeof value === "object" && !Array.isArray(value)
       ? value as UploadBody
       : null;
@@ -125,6 +161,9 @@ function validate(body: UploadBody): string | null {
   if (typeof body.byteSize !== "number" || body.byteSize <= 0) {
     return "invalid_size";
   }
+  if (body.byteSize < 10240 || body.byteSize > 6291456) {
+    return "invalid_size";
+  }
   if (!/^[a-fA-F0-9]{64}$/.test(body.sha256Hash ?? "")) {
     return "invalid_hash";
   }
@@ -135,26 +174,6 @@ function validate(body: UploadBody): string | null {
     return "body_too_large";
   }
   return null;
-}
-
-function decodeBase64(value: string): Uint8Array {
-  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
-}
-
-function signatureMatches(bytes: Uint8Array, mimeType: string): boolean {
-  if (mimeType === "image/png") {
-    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e &&
-      bytes[3] === 0x47;
-  }
-  if (mimeType === "image/jpeg") {
-    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  }
-  if (mimeType === "image/webp") {
-    return bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 &&
-      bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 &&
-      bytes[10] === 0x42 && bytes[11] === 0x50;
-  }
-  return false;
 }
 
 function extensionForMime(mimeType: string): string {

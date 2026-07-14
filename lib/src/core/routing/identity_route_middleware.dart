@@ -13,17 +13,22 @@ final class IdentityRouteMiddleware extends GetMiddleware {
     if (profileRedirect != null) {
       return profileRedirect;
     }
+    if (route?.startsWith(AppRoutes.identityAccessGate) ?? false) {
+      return null;
+    }
     if (!Get.isRegistered<GetMyProfile>()) {
       return null;
     }
     if (route != null && Get.isRegistered<IdentityAccessController>()) {
       final access = Get.find<IdentityAccessController>();
-      final verification = access.verification.value;
-      if (verification != null && !access.allows(route, verification)) {
-        return RouteSettings(name: access.routeFor(verification));
+      if (access.isResolvedFor(route)) {
+        return null;
       }
     }
-    return null;
+    return RouteSettings(
+      name:
+          '${AppRoutes.identityAccessGate}?requested=${Uri.encodeComponent(route ?? AppRoutes.identity)}',
+    );
   }
 
   static String routeForEligibility(ExecutionEligibilityStatus status) {

@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(32);
 
 create or replace function public.identity_test_set_auth(test_user_id uuid)
 returns void
@@ -358,6 +358,24 @@ select function_privs_are(
   'authenticated cannot execute legacy document confirmation function'
 );
 
+select function_privs_are(
+  'public',
+  'identity_server_confirm_document',
+  array['uuid', 'uuid', 'text', 'text', 'text', 'integer', 'text', 'text', 'text', 'text'],
+  'authenticated',
+  array[]::text[],
+  'authenticated cannot execute server-only document confirmation function'
+);
+
+select function_privs_are(
+  'public',
+  'identity_server_confirm_document',
+  array['uuid', 'uuid', 'text', 'text', 'text', 'integer', 'text', 'text', 'text', 'text'],
+  'service_role',
+  array['EXECUTE'],
+  'service role can execute server-only document confirmation function'
+);
+
 select public.identity_test_set_auth('40000000-0000-0000-0000-000000000001');
 
 select is_empty(
@@ -384,6 +402,13 @@ select throws_ok(
       ),
       'identity-consent-v1',
       'identity-retention-policy-pending-v1',
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
       'consent-pending',
       repeat('a', 64)
     )
@@ -424,6 +449,12 @@ select has_table(
   'public',
   'identity_provider_config',
   'provider availability is server configuration backed by a table'
+);
+
+select has_table(
+  'public',
+  'identity_rate_limits',
+  'rate limiting is backed by a database table'
 );
 
 select * from finish();

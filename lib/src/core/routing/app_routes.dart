@@ -35,6 +35,7 @@ abstract final class AppRoutes {
   static const changePassword = '/profile/security/change-password';
   static const deleteAccount = '/profile/security/delete-account';
   static const identity = '/identity';
+  static const identityAccessGate = '/identity/access-gate';
   static const identityConsent = '/identity/consent';
   static const identityDocument = '/identity/document';
   static const identityDocumentFront = '/identity/document/front';
@@ -156,6 +157,12 @@ abstract final class AppRoutes {
         page: AccountDeletionPage.new,
         binding: AccountDeletionBinding(),
         middlewares: [ProfileRouteMiddleware()],
+      ),
+      GetPage(
+        name: identityAccessGate,
+        page: IdentityAccessGatePage.new,
+        binding: IdentityAccessGateBinding(),
+        middlewares: [IdentityRouteMiddleware()],
       ),
       GetPage(
         name: identity,

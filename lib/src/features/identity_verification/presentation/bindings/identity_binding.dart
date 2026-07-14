@@ -103,6 +103,18 @@ final class IdentityBinding extends Bindings {
   }
 }
 
+final class IdentityAccessGateBinding extends Bindings {
+  @override
+  void dependencies() {
+    registerIdentityDependencies();
+    Get.put(
+      IdentityAccessGateController(
+        access: Get.find<IdentityAccessController>(),
+      ),
+    );
+  }
+}
+
 final class IdentityConsentBinding extends Bindings {
   @override
   void dependencies() {
