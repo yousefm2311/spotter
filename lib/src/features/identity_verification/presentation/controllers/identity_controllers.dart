@@ -6,11 +6,57 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:spotter/src/core/result/result.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
+import 'package:spotter/src/core/storage/app_storage.dart';
 import 'package:spotter/src/features/identity_verification/domain/entities/identity_entities.dart';
 import 'package:spotter/src/features/identity_verification/domain/services/identity_state_machine.dart';
 import 'package:spotter/src/features/identity_verification/domain/usecases/identity_usecases.dart';
 
 enum IdentityViewState { loading, ready, submitting, error }
+
+final class IdentityAccessController extends GetxController {
+  IdentityAccessController({required GetCurrentIdentityVerification getCurrent})
+    : _getCurrent = getCurrent;
+
+  final GetCurrentIdentityVerification _getCurrent;
+  final verification = Rxn<IdentityVerification>();
+  final state = IdentityViewState.loading.obs;
+  int _generation = 0;
+
+  Future<IdentityVerification?> refreshAccess() async {
+    final attempt = ++_generation;
+    state.value = IdentityViewState.loading;
+    IdentityVerification? resolved;
+    final result = await _getCurrent();
+    if (attempt != _generation) {
+      return null;
+    }
+    result.when(
+      success: (value) {
+        verification.value = value;
+        resolved = value;
+        state.value = IdentityViewState.ready;
+      },
+      failure: (_) => state.value = IdentityViewState.error,
+    );
+    return resolved;
+  }
+
+  String routeFor(IdentityVerification? value) {
+    if (value == null || value.status == VerificationStatus.notStarted) {
+      return AppRoutes.identity;
+    }
+    return routeForStep(
+      const IdentityStateMachine().stepForStatus(value.status),
+    );
+  }
+
+  bool allows(String route, IdentityVerification? value) {
+    if (route == AppRoutes.identity) {
+      return true;
+    }
+    return route == routeFor(value);
+  }
+}
 
 mixin IdentityControllerState on GetxController {
   final state = IdentityViewState.loading.obs;
@@ -42,6 +88,9 @@ mixin IdentityControllerState on GetxController {
     result.when(
       success: (value) {
         verification.value = value;
+        if (Get.isRegistered<IdentityAccessController>()) {
+          Get.find<IdentityAccessController>().verification.value = value;
+        }
         state.value = IdentityViewState.ready;
         errorKey.value = null;
         onSuccess?.call(value);
@@ -98,15 +147,15 @@ final class IdentityOverviewController extends GetxController
     final result = current?.status == VerificationStatus.resubmissionRequired
         ? await _resubmit(
             verificationId: current!.id,
-            idempotencyKey: _key('resubmit'),
+            idempotencyKey: await _key('resubmit'),
           )
-        : await _start(idempotencyKey: _key('start'));
+        : await _start(idempotencyKey: await _key('start'));
     applyResult(result, attempt: attempt, onSuccess: _goToStep);
   }
 
   void _goToStep(IdentityVerification value) {
     final step = const IdentityStateMachine().stepForStatus(value.status);
-    Get.offNamed(_routeForStep(step));
+    Get.offNamed(routeForStep(step));
   }
 }
 
@@ -118,8 +167,8 @@ final class IdentityConsentController extends GetxController
   }) : _getCurrent = getCurrent,
        _recordConsent = recordConsent;
 
-  static const consentVersion = 'identity-consent-v1';
-  static const policyVersion = 'identity-retention-policy-pending-v1';
+  static const consentVersion = 'disabled-until-approved-provider-policy';
+  static const policyVersion = 'disabled-until-approved-provider-policy';
 
   final GetCurrentIdentityVerification _getCurrent;
   final RecordIdentityConsent _recordConsent;
@@ -178,7 +227,7 @@ final class IdentityConsentController extends GetxController
           acceptedManualReview: true,
           acceptedRetentionPolicy: true,
         ),
-        idempotencyKey: _key('consent'),
+        idempotencyKey: await _key('consent'),
       ),
       attempt: attempt,
       onSuccess: (_) => Get.offNamed(AppRoutes.identityDocument),
@@ -250,8 +299,9 @@ final class DocumentCaptureController extends GetxController
         mimeType: _mimeTypeForPath(picked.path),
         sha256Hash: hash,
       ),
-      idempotencyKey: _key('document-${side.jsonValue}'),
+      idempotencyKey: await _key('document-${side.jsonValue}'),
     );
+    bytes.fillRange(0, bytes.length, 0);
     if (!isCurrent(attempt)) {
       return;
     }
@@ -284,7 +334,7 @@ final class DocumentCaptureController extends GetxController
     applyResult(
       await _submitDocuments(
         verificationId: current.id,
-        idempotencyKey: _key('submit-documents'),
+        idempotencyKey: await _key('submit-documents'),
       ),
       attempt: attempt,
       onSuccess: (_) => Get.offNamed(AppRoutes.identityOcrProcessing),
@@ -329,7 +379,7 @@ final class FaceVerificationController extends GetxController
     applyResult(
       await _startFace(
         verificationId: current.id,
-        idempotencyKey: _key('face'),
+        idempotencyKey: await _key('face'),
       ),
       attempt: attempt,
       onSuccess: (_) => Get.offNamed(AppRoutes.identityStatus),
@@ -345,7 +395,10 @@ final class FaceVerificationController extends GetxController
     final attempt = nextAttempt();
     state.value = IdentityViewState.submitting;
     applyResult(
-      await _submit(verificationId: current.id, idempotencyKey: _key('submit')),
+      await _submit(
+        verificationId: current.id,
+        idempotencyKey: await _key('submit'),
+      ),
       attempt: attempt,
       onSuccess: (_) => Get.offNamed(AppRoutes.identityStatus),
     );
@@ -382,10 +435,19 @@ final class IdentityStatusController extends GetxController
     if (value.id.isEmpty) {
       return;
     }
-    _subscription = _observe(value.id).listen(
-      (next) => verification.value = next,
-      onError: (_) => errorKey.value = 'identity.errors.serverFailure',
-    );
+    _subscription = _observe(value.id).listen((next) {
+      verification.value = next;
+      if (Get.isRegistered<IdentityAccessController>()) {
+        Get.find<IdentityAccessController>().verification.value = next;
+      }
+      final target = routeForStep(
+        const IdentityStateMachine().stepForStatus(next.status),
+      );
+      if (Get.currentRoute.startsWith('/identity') &&
+          Get.currentRoute != target) {
+        Get.offNamed(target);
+      }
+    }, onError: (_) => errorKey.value = 'identity.errors.serverFailure');
   }
 
   @override
@@ -395,7 +457,7 @@ final class IdentityStatusController extends GetxController
   }
 }
 
-String _routeForStep(VerificationStep step) {
+String routeForStep(VerificationStep step) {
   return switch (step) {
     VerificationStep.consent => AppRoutes.identityConsent,
     VerificationStep.documentFront => AppRoutes.identityDocumentFront,
@@ -416,7 +478,25 @@ String _routeForStep(VerificationStep step) {
   };
 }
 
-String _key(String scope) {
+Future<String> _key(String scope) async {
+  final currentUser = Get.isRegistered<IdentityAccessController>()
+      ? Get.find<IdentityAccessController>().verification.value?.userId
+      : null;
+  final storageKey = 'identity.operation.${currentUser ?? 'anonymous'}.$scope';
+  if (Get.isRegistered<SecureKeyValueStorage>()) {
+    final storage = Get.find<SecureKeyValueStorage>();
+    final existing = await storage.read(storageKey);
+    if (existing != null && existing.isNotEmpty) {
+      return existing;
+    }
+    final generated = _newKey(scope);
+    await storage.write(storageKey, generated);
+    return generated;
+  }
+  return _newKey(scope);
+}
+
+String _newKey(String scope) {
   final source = '$scope-${DateTime.now().microsecondsSinceEpoch}';
   return base64UrlEncode(sha256.convert(utf8.encode(source)).bytes);
 }

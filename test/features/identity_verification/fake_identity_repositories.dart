@@ -7,7 +7,7 @@ import 'package:spotter/src/features/identity_verification/domain/services/ident
 
 final class FakeIdentityVerificationRepository
     implements IdentityVerificationRepository {
-  IdentityVerification verification = _verification(
+  IdentityVerification verification = fakeVerification(
     VerificationStatus.notStarted,
   );
   int startCalls = 0;
@@ -23,7 +23,7 @@ final class FakeIdentityVerificationRepository
     required String idempotencyKey,
   }) async {
     startCalls++;
-    verification = _verification(VerificationStatus.providerUnavailable);
+    verification = fakeVerification(VerificationStatus.providerUnavailable);
     return AppSuccess(verification);
   }
 
@@ -34,7 +34,7 @@ final class FakeIdentityVerificationRepository
     required String idempotencyKey,
   }) async {
     consentCalls++;
-    verification = _verification(VerificationStatus.documentFrontRequired);
+    verification = fakeVerification(VerificationStatus.documentFrontRequired);
     return AppSuccess(verification);
   }
 
@@ -42,7 +42,7 @@ final class FakeIdentityVerificationRepository
   Future<AppResult<IdentityVerification>> cancelDraftVerification({
     required String verificationId,
   }) async {
-    verification = _verification(VerificationStatus.cancelled);
+    verification = fakeVerification(VerificationStatus.cancelled);
     return AppSuccess(verification);
   }
 
@@ -51,7 +51,7 @@ final class FakeIdentityVerificationRepository
     required String verificationId,
     required String idempotencyKey,
   }) async {
-    verification = _verification(VerificationStatus.providerUnavailable);
+    verification = fakeVerification(VerificationStatus.providerUnavailable);
     return AppSuccess(verification);
   }
 
@@ -105,7 +105,7 @@ final class FakeIdentityDocumentRepository
     required String verificationId,
     required String idempotencyKey,
   }) async {
-    return AppSuccess(_verification(VerificationStatus.providerUnavailable));
+    return AppSuccess(fakeVerification(VerificationStatus.providerUnavailable));
   }
 
   @override
@@ -136,7 +136,7 @@ final class FakeBiometricVerificationRepository
     required String verificationId,
     required String idempotencyKey,
   }) async {
-    return AppSuccess(_verification(VerificationStatus.providerUnavailable));
+    return AppSuccess(fakeVerification(VerificationStatus.providerUnavailable));
   }
 
   @override
@@ -144,7 +144,7 @@ final class FakeBiometricVerificationRepository
     required String verificationId,
     required String idempotencyKey,
   }) async {
-    return AppSuccess(_verification(VerificationStatus.providerUnavailable));
+    return AppSuccess(fakeVerification(VerificationStatus.providerUnavailable));
   }
 
   @override
@@ -153,7 +153,7 @@ final class FakeBiometricVerificationRepository
     required String providerReference,
     required String idempotencyKey,
   }) async {
-    return AppSuccess(_verification(VerificationStatus.providerUnavailable));
+    return AppSuccess(fakeVerification(VerificationStatus.providerUnavailable));
   }
 }
 
@@ -172,7 +172,7 @@ final class FakeExecutionEligibilityRepository
   }
 }
 
-IdentityVerification _verification(VerificationStatus status) {
+IdentityVerification fakeVerification(VerificationStatus status) {
   final now = DateTime(2026);
   return IdentityVerification(
     id: status == VerificationStatus.notStarted ? '' : 'verification-1',

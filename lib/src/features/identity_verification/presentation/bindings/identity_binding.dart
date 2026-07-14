@@ -7,6 +7,7 @@ import 'package:spotter/src/features/identity_verification/domain/repositories/i
 import 'package:spotter/src/features/identity_verification/domain/services/identity_state_machine.dart';
 import 'package:spotter/src/features/identity_verification/domain/usecases/identity_usecases.dart';
 import 'package:spotter/src/features/identity_verification/presentation/controllers/identity_controllers.dart';
+import 'package:spotter/src/features/identity_verification/presentation/controllers/sensitive_screen_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void registerIdentityDependencies() {
@@ -78,6 +79,13 @@ void registerIdentityDependencies() {
     Get.put(
       ObserveExecutionEligibility(Get.find<ExecutionEligibilityRepository>()),
     );
+    Get.put(
+      IdentityAccessController(
+        getCurrent: Get.find<GetCurrentIdentityVerification>(),
+      ),
+      permanent: true,
+    );
+    Get.put(SensitiveScreenController(), permanent: true);
   }
 }
 

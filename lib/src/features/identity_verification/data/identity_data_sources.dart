@@ -183,6 +183,18 @@ final class IdentityFunctionDataSource {
     return _invoke('identity-cancel', {'verificationId': verificationId});
   }
 
+  Future<Map<String, dynamic>> deleteDraftDocument({
+    required String verificationId,
+    required IdentityDocumentSide side,
+    required String idempotencyKey,
+  }) {
+    return _invoke('identity-delete-draft-document', {
+      'verificationId': verificationId,
+      'side': side.jsonValue,
+      'idempotencyKey': idempotencyKey,
+    });
+  }
+
   Future<Map<String, dynamic>> _invoke(
     String functionName,
     Map<String, dynamic> body,

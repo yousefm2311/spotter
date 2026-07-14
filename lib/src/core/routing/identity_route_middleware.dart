@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
 import 'package:spotter/src/core/routing/profile_route_middleware.dart';
+import 'package:spotter/src/features/identity_verification/presentation/controllers/identity_controllers.dart';
 import 'package:spotter/src/features/profile/domain/entities/profile_entities.dart';
 import 'package:spotter/src/features/profile/domain/usecases/profile_usecases.dart';
 
@@ -14,6 +15,13 @@ final class IdentityRouteMiddleware extends GetMiddleware {
     }
     if (!Get.isRegistered<GetMyProfile>()) {
       return null;
+    }
+    if (route != null && Get.isRegistered<IdentityAccessController>()) {
+      final access = Get.find<IdentityAccessController>();
+      final verification = access.verification.value;
+      if (verification != null && !access.allows(route, verification)) {
+        return RouteSettings(name: access.routeFor(verification));
+      }
     }
     return null;
   }

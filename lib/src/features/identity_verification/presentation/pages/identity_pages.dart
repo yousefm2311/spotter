@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
 import 'package:spotter/src/features/identity_verification/domain/entities/identity_entities.dart';
 import 'package:spotter/src/features/identity_verification/presentation/controllers/identity_controllers.dart';
+import 'package:spotter/src/features/identity_verification/presentation/controllers/sensitive_screen_controller.dart';
 
 final class IdentityOverviewPage extends GetView<IdentityOverviewController> {
   const IdentityOverviewPage({super.key});
@@ -193,30 +194,30 @@ final class IdentityProcessingPage extends StatelessWidget {
   const IdentityProcessingPage({
     required this.titleKey,
     required this.bodyKey,
-    required this.nextRoute,
     super.key,
   });
 
   final String titleKey;
   final String bodyKey;
-  final String nextRoute;
 
   @override
   Widget build(BuildContext context) {
+    final controller = Get.find<IdentityStatusController>();
     return _IdentityScaffold(
       titleKey: titleKey,
-      child: _IdentityBody(
-        state: IdentityViewState.ready,
-        children: [
-          const Center(child: CircularProgressIndicator()),
-          const SizedBox(height: 18),
-          Text(bodyKey.tr, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => Get.offNamed(nextRoute),
-            child: Text('identity.actions.continue'.tr),
-          ),
-        ],
+      child: Obx(
+        () => _IdentityBody(
+          state: controller.state.value,
+          errorKey: controller.errorKey.value,
+          onRetry: controller.load,
+          children: [
+            const Center(child: CircularProgressIndicator()),
+            const SizedBox(height: 18),
+            Text(bodyKey.tr, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            _StatusPill(verification: controller.verification.value),
+          ],
+        ),
       ),
     );
   }
@@ -236,10 +237,7 @@ final class IdentityDataReviewPage extends StatelessWidget {
             titleKey: 'identity.ocr.maskedTitle',
             bodyKey: 'identity.ocr.maskedBody',
           ),
-          FilledButton(
-            onPressed: () => Get.offNamed(AppRoutes.identityFaceIntro),
-            child: Text('identity.actions.confirmReview'.tr),
-          ),
+          _InlineNotice(message: 'identity.status.providerBody'.tr),
         ],
       ),
     );
@@ -358,10 +356,45 @@ final class _IdentityScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(titleKey.tr)),
-      body: SafeArea(child: child),
+    return _SensitiveScreenScope(
+      child: Scaffold(
+        appBar: AppBar(title: Text(titleKey.tr)),
+        body: SafeArea(child: child),
+      ),
     );
+  }
+}
+
+final class _SensitiveScreenScope extends StatefulWidget {
+  const _SensitiveScreenScope({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SensitiveScreenScope> createState() => _SensitiveScreenScopeState();
+}
+
+final class _SensitiveScreenScopeState extends State<_SensitiveScreenScope> {
+  SensitiveScreenController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Get.isRegistered<SensitiveScreenController>()) {
+      _controller = Get.find<SensitiveScreenController>();
+      _controller!.enter();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.leave();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.child;
   }
 }
 

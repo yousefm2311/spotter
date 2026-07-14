@@ -5,6 +5,7 @@ import 'package:spotter/src/core/result/result.dart';
 import 'package:spotter/src/features/identity_verification/data/identity_data_sources.dart';
 import 'package:spotter/src/features/identity_verification/domain/entities/identity_entities.dart';
 import 'package:spotter/src/features/identity_verification/domain/repositories/identity_repositories.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 final class IdentityVerificationRepositoryImpl
     implements IdentityVerificationRepository {
@@ -145,6 +146,10 @@ final class IdentityVerificationRepositoryImpl
         );
       }
       return AppSuccess(await action());
+    } on FunctionException catch (error) {
+      return AppFailureResult(
+        _failureFor(error, 'identity.errors.serverFailure'),
+      );
     } catch (_) {
       return const AppFailureResult(
         AppFailure(
@@ -189,6 +194,10 @@ final class IdentityDocumentRepositoryImpl
           response['document'] as Map<String, dynamic>,
         ),
       );
+    } on FunctionException catch (error) {
+      return AppFailureResult(
+        _failureFor(error, 'identity.errors.uploadFailed'),
+      );
     } catch (_) {
       return const AppFailureResult(
         AppFailure(
@@ -219,6 +228,8 @@ final class IdentityDocumentRepositoryImpl
           response['verification'] as Map<String, dynamic>,
         ),
       );
+    } on FunctionException catch (error) {
+      return AppFailureResult(_failureFor(error, 'identity.errors.ocrFailed'));
     } catch (_) {
       return const AppFailureResult(
         AppFailure(
@@ -234,7 +245,31 @@ final class IdentityDocumentRepositoryImpl
     required String verificationId,
     required IdentityDocumentSide side,
   }) async {
-    return const AppSuccess(null);
+    try {
+      if (!await _networkInfo.isConnected) {
+        return const AppFailureResult(
+          AppFailure(kind: FailureKind.network, messageKey: 'error.offline'),
+        );
+      }
+      await _functions.deleteDraftDocument(
+        verificationId: verificationId,
+        side: side,
+        idempotencyKey:
+            'delete-${verificationId.hashCode}-${side.jsonValue.hashCode}',
+      );
+      return const AppSuccess(null);
+    } on FunctionException catch (error) {
+      return AppFailureResult(
+        _failureFor(error, 'identity.errors.storageFailure'),
+      );
+    } catch (_) {
+      return const AppFailureResult(
+        AppFailure(
+          kind: FailureKind.server,
+          messageKey: 'identity.errors.storageFailure',
+        ),
+      );
+    }
   }
 }
 
@@ -298,6 +333,10 @@ final class BiometricVerificationRepositoryImpl
         );
       }
       return AppSuccess(await action());
+    } on FunctionException catch (error) {
+      return AppFailureResult(
+        _failureFor(error, 'identity.errors.biometricUnavailable'),
+      );
     } catch (_) {
       return const AppFailureResult(
         AppFailure(
@@ -307,6 +346,35 @@ final class BiometricVerificationRepositoryImpl
       );
     }
   }
+}
+
+AppFailure _failureFor(FunctionException error, String fallbackKey) {
+  final details = error.details?.toString() ?? '';
+  final key = switch (details) {
+    final value when value.contains('provider_unavailable') =>
+      'identity.errors.providerUnavailable',
+    final value when value.contains('unauthorized') =>
+      'identity.errors.unauthorized',
+    final value when value.contains('invalid_transition') =>
+      'identity.errors.invalidState',
+    final value
+        when value.contains('byte_size_mismatch') ||
+            value.contains('body_too_large') =>
+      'identity.errors.uploadTooLarge',
+    final value when value.contains('invalid_mime') =>
+      'identity.errors.invalidMime',
+    final value when value.contains('hash_mismatch') =>
+      'identity.errors.hashMismatch',
+    final value when value.contains('duplicate') =>
+      'identity.errors.duplicateDocument',
+    final value when value.contains('rate_limited') =>
+      'identity.errors.rateLimited',
+    _ => fallbackKey,
+  };
+  final kind = key == 'identity.errors.providerUnavailable'
+      ? FailureKind.validation
+      : FailureKind.server;
+  return AppFailure(kind: kind, messageKey: key);
 }
 
 final class ExecutionEligibilityRepositoryImpl

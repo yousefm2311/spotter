@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(29);
 
 create or replace function public.identity_test_set_auth(test_user_id uuid)
 returns void
@@ -229,6 +229,29 @@ select throws_ok(
   'front and back cannot share the same image hash'
 );
 
+select throws_ok(
+  $$
+    select id
+    from public.identity_apply_trusted_decision(
+      (
+        select id
+        from public.identity_verifications
+        where user_id = '40000000-0000-0000-0000-000000000001'
+      ),
+      'verified',
+      null
+    )
+  $$,
+  'P0001',
+  null,
+  'trusted server decision cannot verify a pre-submission attempt'
+);
+
+reset role;
+update public.identity_verifications
+set status = 'submitted', current_step = 'status'
+where user_id = '40000000-0000-0000-0000-000000000001';
+
 select isnt(
   (
     select id
@@ -243,7 +266,7 @@ select isnt(
     )
   ),
   null,
-  'trusted server decision can verify an active attempt'
+  'trusted server decision can verify only after submission'
 );
 
 select results_eq(
@@ -324,6 +347,83 @@ select function_privs_are(
   'authenticated',
   array[]::text[],
   'authenticated cannot execute trusted decision function'
+);
+
+select function_privs_are(
+  'public',
+  'identity_confirm_document',
+  array['uuid', 'text', 'text', 'integer', 'text', 'text'],
+  'authenticated',
+  array[]::text[],
+  'authenticated cannot execute legacy document confirmation function'
+);
+
+select public.identity_test_set_auth('40000000-0000-0000-0000-000000000001');
+
+select is_empty(
+  $$
+    select policyname
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname in (
+        'identity_documents_owner_insert',
+        'identity_documents_owner_delete_draft'
+      )
+  $$,
+  'direct client identity storage insert and delete policies are removed'
+);
+
+select throws_ok(
+  $$
+    select public.identity_record_consent(
+      (
+        select id
+        from public.identity_verifications
+        where user_id = '40000000-0000-0000-0000-000000000001'
+      ),
+      'identity-consent-v1',
+      'identity-retention-policy-pending-v1',
+      'consent-pending',
+      repeat('a', 64)
+    )
+  $$,
+  'P0001',
+  null,
+  'pending retention policy cannot be accepted while provider is unavailable'
+);
+
+select is(
+  (
+    select expires_at
+    from public.identity_verifications
+    where user_id = '40000000-0000-0000-0000-000000000001'
+  ),
+  null,
+  'verification expiry is not invented without configured provider policy'
+);
+
+select throws_ok(
+  $$
+    select public.identity_cancel_draft(
+      (
+        select id
+        from public.identity_verifications
+        where user_id = '40000000-0000-0000-0000-000000000001'
+      ),
+      'cancel-submitted',
+      repeat('b', 64)
+    )
+  $$,
+  'P0001',
+  null,
+  'submitted verification cannot be cancelled by client'
+);
+
+select has_table(
+  'public',
+  'identity_provider_config',
+  'provider availability is server configuration backed by a table'
 );
 
 select * from finish();
