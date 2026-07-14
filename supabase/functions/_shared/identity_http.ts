@@ -5,7 +5,11 @@ type RpcBody = Record<string, unknown>;
 
 const jsonHeaders = {
   "content-type": "application/json; charset=utf-8",
+  "x-content-type-options": "nosniff",
+  "cache-control": "no-store",
 };
+
+const maxJsonBodyBytes = 128 * 1024;
 
 export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -17,7 +21,7 @@ export function json(data: unknown, status = 200): Response {
 export async function handleIdentityRpc(
   request: Request,
   rpcName: string,
-  mapBody: (body: RpcBody) => RpcBody,
+  mapBody: (body: RpcBody) => RpcBody | Promise<RpcBody>,
 ): Promise<Response> {
   if (request.method !== "POST") {
     return json({ error: "method_not_allowed" }, 405);
@@ -30,13 +34,6 @@ export async function handleIdentityRpc(
   if (!body.ok) {
     return json({ error: "invalid_json" }, 400);
   }
-  const provider = createIdentityProviderAdapter();
-  if (
-    provider.availability() !== "configured" &&
-    rpcName !== "identity_start_verification"
-  ) {
-    return json({ error: "provider_unavailable" }, 503);
-  }
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   if (!supabaseUrl || !anonKey) {
@@ -46,7 +43,28 @@ export async function handleIdentityRpc(
     global: { headers: { authorization } },
     auth: { persistSession: false },
   });
-  const { data, error } = await client.rpc(rpcName, mapBody(body.value));
+  const { data: userResult, error: userError } = await client.auth.getUser();
+  if (userError || !userResult.user) {
+    return json({ error: "unauthorized" }, 401);
+  }
+  const rateLimit = await client.rpc(
+    "identity_check_rate_limit",
+    rateLimitRpcArgs(rpcName),
+  );
+  if (rateLimit.error) {
+    if (rateLimit.error.code === "P0001") {
+      return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
+    }
+    return json({ error: "server_misconfigured" }, 500);
+  }
+  const provider = createIdentityProviderAdapter();
+  if (
+    provider.availability() !== "configured" &&
+    rpcName !== "identity_start_verification"
+  ) {
+    return json({ error: "provider_unavailable" }, 503);
+  }
+  const { data, error } = await client.rpc(rpcName, await mapBody(body.value));
   if (error) {
     return json({ error: stableError(error.code) }, statusFor(error.code));
   }
@@ -63,11 +81,23 @@ export function requireString(
     : undefined;
 }
 
+export function rateLimitRpcArgs(rpcName: string): RpcBody {
+  return {
+    p_operation: rpcName,
+    max_attempts: 30,
+    window_seconds: 60,
+  };
+}
+
 async function safeJson(
   request: Request,
 ): Promise<{ ok: true; value: RpcBody } | { ok: false }> {
   try {
-    const value = await request.json();
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > maxJsonBodyBytes) {
+      return { ok: false };
+    }
+    const value = JSON.parse(text);
     if (value && typeof value === "object" && !Array.isArray(value)) {
       return { ok: true, value: value as RpcBody };
     }
@@ -75,6 +105,16 @@ async function safeJson(
   } catch {
     return { ok: false };
   }
+}
+
+export async function sha256Hex(value: string | Uint8Array): Promise<string> {
+  const bytes = typeof value === "string"
+    ? new TextEncoder().encode(value)
+    : value;
+  const digest = await crypto.subtle.digest("SHA-256", bytes.slice());
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function stableError(code: string | undefined): string {

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:spotter/src/core/routing/app_routes.dart';
 import 'package:spotter/src/core/routing/profile_route_middleware.dart';
+import 'package:spotter/src/features/identity_verification/presentation/controllers/identity_controllers.dart';
 import 'package:spotter/src/features/profile/domain/entities/profile_entities.dart';
 import 'package:spotter/src/features/profile/domain/usecases/profile_usecases.dart';
 
@@ -12,10 +13,22 @@ final class IdentityRouteMiddleware extends GetMiddleware {
     if (profileRedirect != null) {
       return profileRedirect;
     }
-    if (!Get.isRegistered<GetMyProfile>()) {
+    if (route?.startsWith(AppRoutes.identityAccessGate) ?? false) {
       return null;
     }
-    return null;
+    if (!Get.isRegistered<GetMyProfile>()) {
+      return const RouteSettings(name: AppRoutes.configuration);
+    }
+    if (route != null && Get.isRegistered<IdentityAccessController>()) {
+      final access = Get.find<IdentityAccessController>();
+      if (access.isResolvedFor(route)) {
+        return null;
+      }
+    }
+    return RouteSettings(
+      name:
+          '${AppRoutes.identityAccessGate}?requested=${Uri.encodeComponent(route ?? AppRoutes.identity)}',
+    );
   }
 
   static String routeForEligibility(ExecutionEligibilityStatus status) {

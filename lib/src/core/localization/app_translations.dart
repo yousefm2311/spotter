@@ -319,6 +319,18 @@ const _localizedValues = <String, Map<String, String>>{
         'Face verification is temporarily unavailable.',
     'identity.errors.providerUnavailable':
         'Verification is temporarily unavailable.',
+    'identity.errors.unauthorized': 'Sign in again to continue safely.',
+    'identity.errors.invalidState':
+        'This verification step is no longer available.',
+    'identity.errors.uploadTooLarge': 'The upload is too large.',
+    'identity.errors.invalidMime': 'Use a supported camera image type.',
+    'identity.errors.hashMismatch':
+        'The uploaded image failed integrity checks. Retake it.',
+    'identity.errors.duplicateDocument':
+        'Front and back must be different captures.',
+    'identity.errors.rateLimited': 'Too many attempts. Try again later.',
+    'identity.errors.storageFailure':
+        'Document storage could not be updated safely.',
     'identity.errors.serverFailure': 'Verification could not continue safely.',
     'error.email': 'Enter a valid email address.',
     'error.password':
@@ -641,6 +653,16 @@ const _localizedValues = <String, Map<String, String>>{
     'identity.errors.dataMismatch': 'راجع البيانات المصححة.',
     'identity.errors.biometricUnavailable': 'التحقق من الوجه غير متاح مؤقتا.',
     'identity.errors.providerUnavailable': 'التحقق غير متاح مؤقتا.',
+    'identity.errors.unauthorized': 'سجل الدخول مرة أخرى للمتابعة بأمان.',
+    'identity.errors.invalidState': 'خطوة التحقق هذه لم تعد متاحة.',
+    'identity.errors.uploadTooLarge': 'الرفع كبير جدا.',
+    'identity.errors.invalidMime': 'استخدم نوع صورة كاميرا مدعوما.',
+    'identity.errors.hashMismatch':
+        'فشلت الصورة المرفوعة في فحوص السلامة. أعد التصوير.',
+    'identity.errors.duplicateDocument':
+        'يجب أن يكون الوجه والظهر من لقطتين مختلفتين.',
+    'identity.errors.rateLimited': 'محاولات كثيرة. حاول لاحقا.',
+    'identity.errors.storageFailure': 'تعذر تحديث تخزين المستندات بأمان.',
     'identity.errors.serverFailure': 'تعذر متابعة التحقق بأمان.',
   },
 };

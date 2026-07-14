@@ -35,6 +35,7 @@ abstract final class AppRoutes {
   static const changePassword = '/profile/security/change-password';
   static const deleteAccount = '/profile/security/delete-account';
   static const identity = '/identity';
+  static const identityAccessGate = '/identity/access-gate';
   static const identityConsent = '/identity/consent';
   static const identityDocument = '/identity/document';
   static const identityDocumentFront = '/identity/document/front';
@@ -158,6 +159,12 @@ abstract final class AppRoutes {
         middlewares: [ProfileRouteMiddleware()],
       ),
       GetPage(
+        name: identityAccessGate,
+        page: IdentityAccessGatePage.new,
+        binding: IdentityAccessGateBinding(),
+        middlewares: [IdentityRouteMiddleware()],
+      ),
+      GetPage(
         name: identity,
         page: IdentityOverviewPage.new,
         binding: IdentityBinding(),
@@ -200,9 +207,8 @@ abstract final class AppRoutes {
         page: () => const IdentityProcessingPage(
           titleKey: 'identity.ocr.processingTitle',
           bodyKey: 'identity.ocr.processingBody',
-          nextRoute: identityDataReview,
         ),
-        binding: IdentityDocumentBinding(),
+        binding: IdentityStatusBinding(),
         middlewares: [IdentityRouteMiddleware()],
       ),
       GetPage(
@@ -228,9 +234,8 @@ abstract final class AppRoutes {
         page: () => const IdentityProcessingPage(
           titleKey: 'identity.liveness.title',
           bodyKey: 'identity.liveness.body',
-          nextRoute: identityStatus,
         ),
-        binding: IdentityFaceBinding(),
+        binding: IdentityStatusBinding(),
         middlewares: [IdentityRouteMiddleware()],
       ),
       GetPage(
@@ -238,9 +243,8 @@ abstract final class AppRoutes {
         page: () => const IdentityProcessingPage(
           titleKey: 'identity.submitting.title',
           bodyKey: 'identity.submitting.body',
-          nextRoute: identityStatus,
         ),
-        binding: IdentityFaceBinding(),
+        binding: IdentityStatusBinding(),
         middlewares: [IdentityRouteMiddleware()],
       ),
       GetPage(
